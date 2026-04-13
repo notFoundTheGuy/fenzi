@@ -1,0 +1,82 @@
+<view class="container">
+  <!-- 时间筛选 -->
+  <view class="time-filter">
+    <view class="time-tabs">
+      <view class="time-tab {{currentTime === '本年' ? 'active' : ''}}" bindtap="switchTime" data-time="本年">本年</view>
+      <view class="time-tab {{currentTime === '本月' ? 'active' : ''}}" bindtap="switchTime" data-time="本月">本月</view>
+      <picker class="time-picker" mode="date" bindchange="onTimeChange">
+        <view class="time-tab custom-tab {{currentTime !== '本年' && currentTime !== '本月' ? 'active' : ''}}">
+          <text class="time-tab-label">{{currentTime !== '本年' && currentTime !== '本月' ? currentTime : '自定义'}}</text>
+          <image class="calendar-icon" src="/images/icons/calendar-gray.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- 核心统计卡片 -->
+  <view class="stat-card card">
+    <view class="stat-main">
+      <text class="stat-label">净收支 (结余)</text>
+      <view class="total-net">
+        <text class="amount-prefix">{{statData.netValue >= 0 ? '+¥' : '-¥'}}</text>
+        <text class="amount-value">{{statData.netCompact}}</text>
+      </view>
+    </view>
+    <view class="stat-sub">
+      <view class="stat-item bg-expense">
+        <text class="sub-label">随礼总支出</text>
+        <view class="amount expense-amount">
+          <text class="amount-prefix">-¥</text>
+          <text class="amount-value">{{statData.expenseCompact}}</text>
+        </view>
+      </view>
+      <view class="stat-item bg-income">
+        <text class="sub-label">收礼总收入</text>
+        <view class="amount income-amount">
+          <text class="amount-prefix">+¥</text>
+          <text class="amount-value">{{statData.incomeCompact}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 场景明细图表 -->
+  <view class="chart-section card">
+    <view class="section-title">各场景收支对比</view>
+    <view class="chart-list">
+      <block wx:for="{{sceneStats}}" wx:key="scene">
+        <view class="chart-item" bindtap="goToSceneDetail" data-scene="{{item.scene}}">
+          <view class="chart-info">
+            <text class="scene-name">{{item.scene}}</text>
+            <view class="scene-amounts">
+              <text class="text-success text-small"><text class="amount-prefix">+¥</text>{{item.income}}</text>
+              <text class="text-gray text-small">/</text>
+              <text class="text-primary text-small"><text class="amount-prefix">-¥</text>{{item.expense}}</text>
+            </view>
+          </view>
+          <view class="progress-bar">
+            <view class="progress income" style="width: {{item.incomeRatio}}%;"></view>
+            <view class="progress expense" style="width: {{item.expenseRatio}}%;"></view>
+          </view>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <!-- 导出报表 -->
+  <view class="export-card card" bindtap="exportReport">
+    <view class="export-left">
+      <view class="export-icon-wrap">
+        <image class="export-icon" src="/images/icons/download-orange.svg" mode="aspectFit"></image>
+      </view>
+      <view class="export-info">
+        <view class="export-title-wrap">
+          <text class="export-title">导出Excel报表</text>
+          <text class="pro-tag">PRO</text>
+        </view>
+        <text class="export-desc text-gray">一键保存至手机或发送给好友</text>
+      </view>
+    </view>
+    <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+  </view>
+</view>

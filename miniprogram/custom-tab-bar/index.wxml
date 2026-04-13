@@ -1,0 +1,30 @@
+<view class="tab-bar">
+  <view class="tab-bar-border"></view>
+
+  <view class="tab-bar-item" bindtap="switchTab" data-path="/pages/index/index" data-index="0">
+    <image class="tab-icon" src="{{selected === 0 ? '/images/icons/tab-home-active.svg' : '/images/icons/tab-home.svg'}}"></image>
+    <view class="tab-text {{selected === 0 ? 'text-active' : ''}}">首页</view>
+  </view>
+
+  <view class="tab-bar-item" bindtap="switchTab" data-path="/pages/list/index" data-index="1">
+    <image class="tab-icon" src="{{selected === 1 ? '/images/icons/tab-list-active.svg' : '/images/icons/tab-list.svg'}}"></image>
+    <view class="tab-text {{selected === 1 ? 'text-active' : ''}}">明细</view>
+  </view>
+
+  <!-- 中间凸起的添加按钮 -->
+  <view class="tab-bar-item center-item" bindtap="navigateToAdd">
+    <view class="center-btn">
+      <text class="plus-icon">+</text>
+    </view>
+  </view>
+
+  <view class="tab-bar-item" bindtap="switchTab" data-path="/pages/statistics/index" data-index="2">
+    <image class="tab-icon" src="{{selected === 2 ? '/images/icons/tab-chart-active.svg' : '/images/icons/tab-chart.svg'}}"></image>
+    <view class="tab-text {{selected === 2 ? 'text-active' : ''}}">统计</view>
+  </view>
+
+  <view class="tab-bar-item" bindtap="onProfileTabTap">
+    <image class="tab-icon" src="{{selected === 3 ? '/images/icons/tab-user-active.svg' : '/images/icons/tab-user.svg'}}"></image>
+    <view class="tab-text {{selected === 3 ? 'text-active' : ''}}">我的</view>
+  </view>
+</view>

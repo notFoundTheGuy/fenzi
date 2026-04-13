@@ -1,0 +1,140 @@
+<view class="container">
+  <view class="hero card">
+    <text class="hero-title">{{panelTitle}}</text>
+    <text class="hero-desc">{{panelDesc}}</text>
+
+    <view wx:if="{{mode === 'photo'}}" class="photo-box" bindtap="choosePhoto">
+      <image wx:if="{{selectedImage}}" class="photo-image" src="{{selectedImage}}" mode="aspectFill" bindtap="previewPhoto"></image>
+      <view wx:else class="photo-placeholder">
+        <image class="hero-icon" src="/images/icons/camera-blue.svg" mode="aspectFit"></image>
+        <text class="photo-placeholder-text">点击拍照或从相册选择</text>
+      </view>
+    </view>
+    <view wx:if="{{mode === 'photo' && selectedImage}}" class="photo-actions">
+      <button class="outline-btn" bindtap="choosePhoto">重新选择</button>
+      <button class="outline-btn photo-recognize-btn" loading="{{isPhotoRecognizing}}" bindtap="recognizeSelectedPhoto">识别图片</button>
+    </view>
+
+    <view wx:if="{{mode === 'voice'}}" class="voice-card">
+      <view class="voice-status">
+        <text class="voice-tag">{{isTranscribing ? '语音识别中' : (voiceReady ? '录音功能已准备' : '录音功能不可用')}}</text>
+        <text class="voice-desc">{{isTranscribing ? '请稍候，正在将音频转换为文本' : (voiceReady ? '支持连续录制多段语音并自动追加结果' : '可先手动输入或粘贴语音转写内容')}}</text>
+      </view>
+      <view
+        class="voice-button {{isRecording ? 'voice-button-active voice-button-recording' : ''}} {{isTranscribing ? 'voice-button-transcribing' : ''}} {{isPressingVoice ? 'voice-button-pressing' : ''}}"
+        bindtouchstart="startRecord"
+        bindtouchend="stopRecord"
+        bindtouchcancel="stopRecord"
+        catchtouchmove="noop"
+      >
+        <image class="voice-icon" src="/images/icons/mic-green.svg" mode="aspectFit"></image>
+        <text class="voice-button-text">{{recordButtonText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{mode === 'excel'}}" class="excel-actions">
+      <button class="outline-btn" bindtap="copyTemplate">复制模板</button>
+      <button class="outline-btn" bindtap="chooseExcelFile">选择 CSV 文件</button>
+      <button class="outline-btn" bindtap="pasteFromClipboard">粘贴剪贴板</button>
+    </view>
+  </view>
+
+  <view class="card text-card">
+    <view class="section-head">
+      <text class="section-title">{{textLabel}}</text>
+      <button class="mini-btn" bindtap="applyTextImport">解析内容</button>
+    </view>
+    <textarea
+      class="import-textarea"
+      value="{{importText}}"
+      placeholder="{{textPlaceholder}}"
+      placeholder-class="textarea-placeholder"
+      bindinput="onTextInput"
+      maxlength="-1"
+    ></textarea>
+    <view wx:if="{{mode === 'photo'}}" class="tips-box">
+      <text class="tips-text">拍照导入会保留礼单图片，方便你一边查看照片一边整理识别结果。</text>
+    </view>
+    <view wx:if="{{mode === 'excel' && fileName}}" class="file-tag">已选择：{{fileName}}</view>
+  </view>
+
+  <view class="card">
+    <view class="section-head">
+      <text class="section-title">识别结果校对</text>
+      <text class="result-total">共 {{parsedRecords.length}} 条 · ¥{{totalAmount}}</text>
+    </view>
+
+    <view wx:if="{{parsedRecords.length}}" class="record-list">
+      <block wx:for="{{parsedRecords}}" wx:key="key">
+        <view class="record-item">
+          <view class="record-row">
+            <input
+              class="record-name"
+              data-index="{{index}}"
+              value="{{item.name}}"
+              placeholder="姓名"
+              bindinput="updateRecordName"
+            />
+            <input
+              class="record-amount"
+              data-index="{{index}}"
+              value="{{item.amount}}"
+              type="digit"
+              placeholder="金额"
+              bindinput="updateRecordAmount"
+            />
+          </view>
+          <view class="record-row secondary-row">
+            <input
+              class="record-remark"
+              data-index="{{index}}"
+              value="{{item.remark}}"
+              placeholder="备注（选填）"
+              bindinput="updateRecordRemark"
+            />
+            <text class="remove-btn" data-index="{{index}}" bindtap="removeImportedRecord">删除</text>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view wx:else class="empty-state">
+      <text class="empty-text">还没有可导入的记录，先解析内容或手动新增一条。</text>
+    </view>
+
+    <view class="add-row-btn" bindtap="addManualRecord">+ 手动新增一条记录</view>
+  </view>
+
+  <view class="card">
+    <text class="section-title">统一设置</text>
+    <view class="setting-item">
+      <text class="setting-label">场景</text>
+      <picker class="picker-wrap" mode="selector" range="{{sceneOptions}}" bindchange="onSceneChange">
+        <view class="picker-value">
+          <text>{{batchForm.scene}}</text>
+          <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+    <view class="setting-item border-none">
+      <text class="setting-label">日期</text>
+      <picker class="picker-wrap" mode="date" bindchange="onDateChange">
+        <view class="picker-value">
+          <text>{{batchForm.date}}</text>
+          <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="bottom-space"></view>
+
+  <view class="bottom-fixed">
+    <button class="bottom-cancel" bindtap="addManualRecord">
+      <text class="bottom-btn-text">新增一条</text>
+    </button>
+    <button class="bottom-confirm" bindtap="saveImportedRecords">
+      <text class="bottom-btn-text">确认导入</text>
+    </button>
+  </view>
+</view>

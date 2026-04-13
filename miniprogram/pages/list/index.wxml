@@ -1,0 +1,106 @@
+<view class="container">
+  <view class="top-sticky">
+    <view class="filter-bar">
+      <view class="filter-cell">
+        <picker class="filter-picker" mode="selector" range="{{typeOptions}}" bindchange="onTypeChange">
+          <view class="filter-item">
+            <text class="filter-label">类型</text>
+            <text class="filter-value {{currentType !== '全部' ? 'filter-value-active' : ''}}">{{currentType}}</text>
+            <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+          </view>
+        </picker>
+      </view>
+      <view class="divider-vertical"></view>
+      <view class="filter-cell">
+        <picker class="filter-picker" mode="selector" range="{{sceneOptions}}" bindchange="onSceneChange">
+          <view class="filter-item">
+            <text class="filter-label">场景</text>
+            <text class="filter-value {{currentScene !== '全部' ? 'filter-value-active' : ''}}">{{currentScene}}</text>
+            <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+          </view>
+        </picker>
+      </view>
+      <view class="divider-vertical"></view>
+      <view class="filter-cell">
+        <picker class="filter-picker" mode="selector" range="{{timeOptions}}" bindchange="onTimeChange">
+          <view class="filter-item">
+            <text class="filter-label">时间</text>
+            <text class="filter-value {{currentTime !== '全部' ? 'filter-value-active' : ''}}">{{currentTime}}</text>
+            <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+          </view>
+        </picker>
+      </view>
+    </view>
+
+    <view class="search-wrap">
+      <view class="search-box">
+        <text class="search-icon">🔍</text>
+        <input
+          class="search-input"
+          value="{{searchKeyword}}"
+          placeholder="搜索姓名/场景/备注/金额"
+          confirm-type="search"
+          bindinput="onSearchInput"
+        />
+        <text wx:if="{{searchKeyword}}" class="clear-search" bindtap="clearSearch">清空</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 记录列表 -->
+  <scroll-view class="list-container" scroll-y>
+    <block wx:if="{{records.length > 0}}">
+      <view class="record-item" wx:for="{{records}}" wx:key="id">
+        <view class="record-item-inner">
+          <view class="action-btns">
+            <view class="btn edit-btn" catchtap="editRecord" data-id="{{item.id}}">编辑</view>
+            <view class="btn delete-btn" catchtap="deleteRecord" data-id="{{item.id}}">删除</view>
+          </view>
+          <view
+            class="record-card card swipe-card"
+            style="transform: translateX({{item.offsetX}}px);"
+            bindtap="goToDetail"
+            data-id="{{item.id}}"
+            data-index="{{index}}"
+            bindtouchstart="onItemTouchStart"
+            bindtouchmove="onItemTouchMove"
+            bindtouchend="onItemTouchEnd"
+            bindtouchcancel="onItemTouchEnd"
+          >
+            <view class="record-main">
+              <view class="record-left">
+                <view class="record-icon-wrap {{item.type === 'expense' ? 'expense-bg' : 'income-bg'}}">
+                  <image class="record-icon" src="{{item.type === 'expense' ? '/images/icons/gift-red.svg' : '/images/icons/hand-coin-green.svg'}}" mode="aspectFit"></image>
+                </view>
+                <view class="record-info">
+                  <view class="record-top">
+                    <text class="name">{{item.name}}</text>
+                    <text class="scene-tag">{{item.scene}}</text>
+                  </view>
+                  <text class="date text-gray">{{item.date}}</text>
+                </view>
+              </view>
+              <view class="record-right">
+                <text class="amount {{item.type === 'expense' ? 'text-primary' : 'text-success'}}">
+                  {{item.type === 'expense' ? '-¥' : '+¥'}}{{item.amount}}
+                </text>
+              </view>
+            </view>
+            <view class="record-remark" wx:if="{{item.remark}}">
+              <text class="remark-text">备注：{{item.remark}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="no-more">没有更多记录了</view>
+      <view class="list-bottom-space"></view>
+    </block>
+    
+    <!-- 空状态 -->
+    <view class="empty-state" wx:else>
+      <text class="empty-text text-gray">{{searchKeyword ? '未找到匹配记录' : '暂无人情往来记录'}}</text>
+      <button class="btn-primary empty-btn" bindtap="goToAdd">点击添加</button>
+      <view class="list-bottom-space"></view>
+    </view>
+  </scroll-view>
+</view>

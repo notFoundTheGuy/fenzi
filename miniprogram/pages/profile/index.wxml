@@ -1,0 +1,72 @@
+<view class="container">
+  <!-- 用户信息 -->
+  <view class="user-info">
+    <button class="avatar-wrapper" open-type="chooseAvatar" bind:chooseavatar="onChooseAvatar">
+      <image class="avatar" src="{{userInfo.avatarUrl || '/images/icons/default-avatar.svg'}}" mode="aspectFill"></image>
+    </button>
+    <view class="user-detail">
+      <input type="nickname" class="nickname" placeholder="微信用户" value="{{userInfo.nickName}}" bindblur="onInputNickname" />
+      <view class="user-tag">免费版用户</view>
+    </view>
+  </view>
+
+  <!-- 会员卡片 -->
+  <view class="vip-card">
+    <view class="vip-left">
+      <view class="vip-title-wrap">
+        <image class="vip-icon" src="/images/icons/crown-yellow.svg" mode="aspectFit" style="width: 20px; height: 20px; margin-right: 4px;"></image>
+        <text class="vip-title">PRO 会员</text>
+      </view>
+      <text class="vip-desc">去广告 · 导出报表 · 无限容量</text>
+    </view>
+    <view class="vip-right">
+      <button class="vip-btn" bindtap="openVip">敬请期待</button>
+    </view>
+  </view>
+
+  <!-- 功能列表 1 -->
+  <view class="menu-list card">
+    <view class="menu-item" bindtap="goToContacts">
+      <image class="menu-icon" src="/images/icons/users-blue.svg" mode="aspectFit"></image>
+      <text class="menu-text">常用联系人</text>
+      <text class="menu-value text-gray">已存 15 人</text>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </view>
+    
+    <view class="menu-item" bindtap="openReminderSettings">
+      <image class="menu-icon" src="/images/icons/bell-orange.svg" mode="aspectFit"></image>
+      <text class="menu-text">提醒设置</text>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </view>
+    
+    <button class="menu-item btn-transparent" open-type="feedback">
+      <image class="menu-icon" src="/images/icons/question-green.svg" mode="aspectFit"></image>
+      <text class="menu-text">意见反馈</text>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </button>
+  </view>
+
+  <!-- 功能列表 2 -->
+  <view class="menu-list card">
+    <view class="menu-item" bindtap="clearAllUserData">
+      <image class="menu-icon" src="/images/icons/trash-gray.svg" mode="aspectFit"></image>
+      <text class="menu-text">清空数据</text>
+    </view>
+    
+    <view class="menu-item" bindtap="showAbout">
+      <image class="menu-icon" src="/images/icons/info-gray.svg" mode="aspectFit"></image>
+      <text class="menu-text">关于我们</text>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </view>
+  </view>
+
+  <!-- 底部版权 -->
+  <view class="footer-info">
+    <view class="links">
+      <text class="link-text">用户协议</text>
+      <text class="link-divider">|</text>
+      <text class="link-text">隐私政策</text>
+    </view>
+    <text class="version-text text-gray">v1.0.0 · 人情记</text>
+  </view>
+</view>

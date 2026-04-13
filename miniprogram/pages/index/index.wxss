@@ -1,0 +1,281 @@
+.container {
+  padding: 0 0 calc(var(--tabbar-safe-area) + 12px) 0;
+}
+
+/* 通用卡片头部 */
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+}
+.header-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+}
+.title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #333;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+}
+.arrow-icon {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+}
+
+/* 顶部快捷入口 */
+.quick-add-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 0;
+}
+.quick-add-btn {
+  width: 60px;
+  height: 60px;
+  background-color: var(--primary-color);
+  border-radius: 30px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+}
+.plus-icon {
+  color: #FFF;
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1;
+  margin-top: -4px;
+}
+.quick-add-title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 6px;
+  color: #333;
+}
+.quick-add-desc {
+  font-size: 12px;
+  color: #999;
+}
+
+/* 概览卡片 */
+.overview-card {
+  display: flex;
+  flex-direction: column;
+}
+.overview-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.overview-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+}
+.overview-item .text-gray {
+  font-size: 12px;
+  color: #999;
+}
+.overview-item .amount {
+  font-size: 18px;
+  font-weight: bold;
+  margin-top: 8px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.amount-prefix {
+  font-size: 0.62em;
+  line-height: 1.2;
+  margin-right: 1px;
+}
+.amount-value {
+  min-width: 0;
+}
+.divider {
+  width: 1px;
+  height: 30px;
+  background-color: var(--border-color);
+}
+
+/* 提醒卡片 */
+.reminder-card {
+  display: flex;
+  flex-direction: column;
+}
+.reminder-count {
+  background-color: #FFF0F0;
+  color: var(--primary-color);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.reminder-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+.reminder-left {
+  display: flex;
+  flex-direction: column;
+}
+.reminder-left .text-gray {
+  font-size: 12px;
+  color: #999;
+}
+.reminder-amount {
+  font-size: 20px;
+  font-weight: bold;
+  color: #333;
+  margin-top: 8px;
+  display: flex;
+  align-items: baseline;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.reminder-avatars {
+  display: flex;
+  align-items: center;
+}
+.avatar-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background-color: #F0F2F5;
+  color: #666;
+  font-size: 12px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 2px solid #FFF;
+  margin-left: -8px;
+}
+.avatar-circle:first-child {
+  margin-left: 0;
+}
+
+/* 近期记录 */
+.recent-card {
+  display: flex;
+  flex-direction: column;
+}
+.header-right .text-gray {
+  font-size: 12px;
+  color: #999;
+}
+.record-list {
+  display: flex;
+  flex-direction: column;
+}
+.record-item {
+  display: flex;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+.record-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.record-icon-wrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-right: 12px;
+}
+.expense-bg {
+  background-color: #FFF0F0;
+}
+.income-bg {
+  background-color: #F0F9EB;
+}
+.record-icon {
+  width: 20px;
+  height: 20px;
+}
+.record-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.record-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 4px;
+}
+.record-date {
+  font-size: 12px;
+  color: #999;
+}
+.record-amount {
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  max-width: 40%;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 广告位 */
+.ad-banner {
+  margin: 0 16px 12px 16px;
+  height: 80px;
+  background-color: #EAECEF;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+.ad-tag {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: #999;
+  border: 1px solid #CCC;
+  padding: 0 4px;
+  border-radius: 2px;
+}
+.ad-banner .text-gray {
+  font-size: 12px;
+  color: #999;
+  margin-top: 16px;
+}
+
+.bottom-space {
+  height: 0;
+}

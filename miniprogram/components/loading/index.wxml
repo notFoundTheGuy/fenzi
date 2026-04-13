@@ -1,0 +1,10 @@
+<view class="custom-loading-wrapper" wx:if="{{show}}">
+  <view class="loading-mask"></view>
+  <view class="loading-content">
+    <view class="spinner">
+      <view class="dot1"></view>
+      <view class="dot2"></view>
+    </view>
+    <view class="loading-text">{{title}}</view>
+  </view>
+</view>

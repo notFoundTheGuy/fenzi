@@ -1,0 +1,110 @@
+<view class="container">
+  <view class="quick-add-card card" bindtap="goToAdd">
+    <view class="quick-add-btn">
+      <text class="plus-icon">+</text>
+    </view>
+    <text class="quick-add-title">记一笔</text>
+    <text class="quick-add-desc text-gray">记录随礼 / 收礼</text>
+  </view>
+
+  <view class="overview-card card">
+    <view class="card-header" bindtap="goToStatistics">
+      <view class="header-left">
+        <image class="header-icon" src="/images/icons/home-pie.svg" mode="aspectFit"></image>
+        <text class="title">本月收支</text>
+      </view>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </view>
+    <view class="overview-content">
+      <view class="overview-item">
+        <text class="text-gray">随礼支出</text>
+        <view class="amount text-primary">
+          <text class="amount-prefix">-¥</text>
+          <text class="amount-value">{{overview.expenseCompact}}</text>
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="overview-item">
+        <text class="text-gray">收礼收入</text>
+        <view class="amount text-success">
+          <text class="amount-prefix">+¥</text>
+          <text class="amount-value">{{overview.incomeCompact}}</text>
+        </view>
+      </view>
+      <view class="divider"></view>
+      <view class="overview-item">
+        <text class="text-gray">净收支</text>
+        <view class="amount {{overview.netValue >= 0 ? 'text-success' : 'text-primary'}}">
+          <text class="amount-prefix">{{overview.netValue >= 0 ? '+¥' : '-¥'}}</text>
+          <text class="amount-value">{{overview.netCompact}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="reminder-card card" bindtap="goToReminders">
+    <view class="card-header">
+      <view class="header-left">
+        <image class="header-icon" src="/images/icons/home-bell.svg" mode="aspectFit"></image>
+        <text class="title">待回礼提醒</text>
+      </view>
+      <view class="reminder-count">{{reminders.count}}人</view>
+    </view>
+    <view class="reminder-content">
+      <view class="reminder-left">
+        <text class="text-gray">预计需回礼总额</text>
+        <view class="reminder-amount">
+          <text class="amount-prefix">¥</text>
+          <text class="amount-value">{{reminders.total}}</text>
+        </view>
+      </view>
+      <view class="reminder-avatars">
+        <block wx:if="{{reminders.names.length}}">
+          <view class="avatar-circle" wx:for="{{reminders.names}}" wx:key="*this">{{item}}</view>
+        </block>
+        <view wx:else class="text-gray">暂无提醒</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="recent-card card">
+    <view class="card-header" bindtap="goToList">
+      <view class="header-left">
+        <image class="header-icon" src="/images/icons/home-clock.svg" mode="aspectFit"></image>
+        <text class="title">近期记录</text>
+      </view>
+      <view class="header-right">
+        <text class="text-gray">全部</text>
+        <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+      </view>
+    </view>
+    
+    <view class="record-list">
+      <block wx:if="{{recentRecords.length}}">
+        <block wx:for="{{recentRecords}}" wx:key="id">
+          <view class="record-item" bindtap="goToDetail" data-id="{{item.id}}">
+            <view class="record-icon-wrap {{item.type === 'expense' ? 'expense-bg' : 'income-bg'}}">
+              <image class="record-icon" src="{{item.type === 'expense' ? '/images/icons/gift-red.svg' : '/images/icons/hand-coin-green.svg'}}" mode="aspectFit"></image>
+            </view>
+            <view class="record-info">
+              <text class="record-title">{{item.name}} - {{item.scene}}</text>
+              <text class="record-date text-gray">{{item.date}}</text>
+            </view>
+            <view class="record-amount {{item.type === 'expense' ? 'text-primary' : 'text-success'}}">
+              <text class="amount-prefix">{{item.type === 'expense' ? '-¥' : '+¥'}}</text>
+              <text class="amount-value">{{item.amount}}</text>
+            </view>
+          </view>
+        </block>
+      </block>
+      <view wx:else class="text-gray">还没有记录，去新增第一笔吧</view>
+    </view>
+  </view>
+
+  <view class="ad-banner">
+    <view class="ad-tag">广告</view>
+    <text class="text-gray">流量主广告位</text>
+  </view>
+
+  <view class="bottom-space"></view>
+</view>

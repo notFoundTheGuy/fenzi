@@ -1,0 +1,89 @@
+/**app.wxss**/
+page {
+  background: #F8F9FA;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica,
+    Segoe UI, Arial, Roboto, 'PingFang SC', 'miui', 'Hiragino Sans GB', 'Microsoft Yahei',
+    sans-serif;
+  color: #333333;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+/* 颜色变量 */
+page {
+  --primary-color: #F56C6C; /* 红色：随礼支出 */
+  --success-color: #67C23A; /* 绿色：收礼收入 */
+  --text-main: #333333; /* 主文本 */
+  --text-gray: #999999; /* 辅助文本 */
+  --bg-color: #F8F9FA; /* 页面背景色 */
+  --card-bg: #FFFFFF; /* 卡片背景色 */
+  --border-color: #F0F0F0; /* 边框色 */
+  --tabbar-safe-area: calc(82px + env(safe-area-inset-bottom));
+}
+
+.container {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 字体排版 */
+.title {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-main);
+}
+.text-normal {
+  font-size: 14px;
+  color: var(--text-main);
+}
+.text-gray {
+  font-size: 12px;
+  color: var(--text-gray);
+}
+.text-primary {
+  color: var(--primary-color);
+}
+.text-success {
+  color: var(--success-color);
+}
+
+/* 按钮样式 */
+.btn-primary {
+  background-color: var(--primary-color);
+  color: #FFFFFF;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 500;
+  border: none;
+}
+.btn-primary::after {
+  border: none;
+}
+.btn-secondary {
+  background-color: var(--card-bg);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+/* 卡片样式 */
+.card {
+  background-color: var(--card-bg);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 12px 16px;
+  /* 移除阴影，使用扁平化设计 */
+}
+
+button {
+  background: initial;
+}
+button:focus {
+  outline: 0;
+}
+button::after {
+  border: none;
+}

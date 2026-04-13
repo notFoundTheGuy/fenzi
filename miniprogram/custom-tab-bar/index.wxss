@@ -1,0 +1,91 @@
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  background: white;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 9999;
+}
+
+.tab-bar-border {
+  background-color: rgba(0, 0, 0, 0.05);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 1px;
+  transform: scaleY(0.5);
+}
+
+.tab-bar-item {
+  flex: 1;
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+}
+
+.tab-icon {
+  width: 24px;
+  height: 24px;
+  margin-bottom: 2px;
+}
+
+.tab-text {
+  font-size: 10px;
+  color: #909399;
+}
+
+.text-active {
+  color: #F56C6C;
+}
+
+/* 中间凸起按钮样式 */
+.center-item {
+  position: relative;
+}
+
+.center-btn {
+  position: absolute;
+  top: -24px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background-color: #F56C6C;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-shadow: 0 4px 10px rgba(245, 108, 108, 0.4);
+  border: 4px solid #FFFFFF;
+  z-index: 10000;
+}
+
+.plus-icon {
+  color: #FFFFFF;
+  font-size: 32px;
+  font-weight: 300;
+  line-height: 1;
+  margin-top: -4px;
+}
+
+.profile-tab-wrapper {
+  position: relative;
+}
+
+.profile-trigger {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  opacity: 0;
+  z-index: 10;
+}
+
+.profile-trigger::after {
+  border: none;
+}

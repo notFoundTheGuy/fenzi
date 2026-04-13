@@ -1,0 +1,382 @@
+const localStore = require('./record-store');
+
+const FUNCTION_NAME = 'recordService';
+let hasWarnedMissingFunction = false;
+let hasWarnedLocalMode = false;
+let forceLocalMode = false;
+
+function canUseCloud() {
+  if (forceLocalMode) {
+    return false;
+  }
+
+  try {
+    const app = getApp();
+    return !!(wx.cloud && app && app.globalData && app.globalData.env);
+  } catch (error) {
+    return false;
+  }
+}
+
+function enableLocalMode(reason) {
+  forceLocalMode = true;
+  if (!hasWarnedLocalMode) {
+    hasWarnedLocalMode = true;
+    console.warn(`云端记录服务当前不可用，已切换本地模式：${reason}`);
+  }
+}
+
+function resetCloudMode() {
+  forceLocalMode = false;
+  hasWarnedLocalMode = false;
+}
+
+function callRecordFunction(action, payload = {}) {
+  return new Promise((resolve, reject) => {
+    wx.cloud.callFunction({
+      name: FUNCTION_NAME,
+      data: {
+        action,
+        ...payload
+      },
+      success: ({ result }) => {
+        if (result && result.success) {
+          resolve(result.data);
+          return;
+        }
+
+        reject(new Error((result && result.errMsg) || '云函数调用失败'));
+      },
+      fail: reject
+    });
+  });
+}
+
+function isFunctionNotFoundError(error) {
+  const message = String((error && error.message) || error || '');
+  return message.includes('FunctionName parameter could not be found')
+    || message.includes('FUNCTION_NOT_FOUND')
+    || message.includes('errCode: -501000');
+}
+
+function isFunctionTimeoutError(error) {
+  const message = String((error && error.message) || error || '');
+  return message.includes('Invoking task timed out')
+    || message.includes('FUNCTIONS_TIME_LIMIT_EXCEEDED')
+    || message.includes('errCode: -504003');
+}
+
+function isServiceBalanceInsufficientError(error) {
+  const message = String((error && error.message) || error || '');
+  return message.includes('"code":30001')
+    || message.includes('balance is insufficient')
+    || message.includes('余额不足');
+}
+
+function logCloudFallback(scene, error) {
+  if (isFunctionNotFoundError(error)) {
+    if (!hasWarnedMissingFunction) {
+      hasWarnedMissingFunction = true;
+      console.warn(`未找到已部署的云函数 ${FUNCTION_NAME}，当前先回退到本地数据模式。请在微信开发者工具中上传并部署该云函数。`);
+    }
+    enableLocalMode('未部署 recordService 云函数');
+    return;
+  }
+
+  if (isFunctionTimeoutError(error)) {
+    enableLocalMode('云函数执行超时');
+    return;
+  }
+
+  console.error(`${scene} cloud fallback`, error);
+}
+
+function uploadFile(cloudPath, filePath) {
+  return new Promise((resolve, reject) => {
+    wx.cloud.uploadFile({
+      cloudPath,
+      filePath,
+      success: resolve,
+      fail: reject
+    });
+  });
+}
+
+function createCloudPath(folder, filePath) {
+  const extensionMatch = String(filePath || '').match(/\.[^./?]+$/);
+  const extension = extensionMatch ? extensionMatch[0] : '.jpg';
+  return `${folder}/${Date.now()}_${Math.random().toString(16).slice(2, 8)}${extension}`;
+}
+
+function shouldUploadFile(filePath) {
+  return filePath
+    && typeof filePath === 'string'
+    && !filePath.startsWith('cloud://')
+    && !filePath.startsWith('http://')
+    && !filePath.startsWith('https://');
+}
+
+function normalizeRecord(record) {
+  if (!record) {
+    return null;
+  }
+
+  const numericAmount = Number(
+    String(record.amount == null ? 0 : record.amount).replace(/,/g, '')
+  );
+
+  return {
+    ...record,
+    id: record.id || record._id || '',
+    amount: Number.isFinite(numericAmount) ? numericAmount : 0,
+    needReminder: !!record.needReminder
+  };
+}
+
+function isSameRecord(left = {}, right = {}) {
+  return String(left.name || '').trim() === String(right.name || '').trim()
+    && Number(left.amount || 0) === Number(right.amount || 0)
+    && String(left.scene || '') === String(right.scene || '')
+    && String(left.date || '') === String(right.date || '')
+    && String(left.type || '') === String(right.type || '')
+    && String(left.remark || '').trim() === String(right.remark || '').trim();
+}
+
+async function findSavedRecordFromCloud(record = {}) {
+  const records = await callRecordFunction('list', {
+    filters: {
+      type: '全部',
+      scene: '全部',
+      time: '全部'
+    }
+  });
+  const normalizedRecords = (records || []).map((item) => normalizeRecord(item)).filter(Boolean);
+  return normalizedRecords.find((item) => isSameRecord(item, record)) || null;
+}
+
+async function prepareRecordPayload(record = {}) {
+  const payload = {
+    ...record
+  };
+
+  if (canUseCloud() && shouldUploadFile(payload.voucher)) {
+    const uploadResult = await uploadFile(createCloudPath('voucher', payload.voucher), payload.voucher);
+    payload.voucher = uploadResult.fileID;
+  }
+
+  return payload;
+}
+
+async function getDashboardData() {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('dashboard');
+    } catch (error) {
+      logCloudFallback('dashboard', error);
+    }
+  }
+
+  return {
+    overview: localStore.getOverview('本月'),
+    reminders: localStore.getReminderSummary(),
+    recentRecords: localStore.getRecentRecords(3)
+  };
+}
+
+async function getRecordList(filters = {}) {
+  if (canUseCloud()) {
+    try {
+      const records = await callRecordFunction('list', { filters });
+      return records.map((item) => normalizeRecord(item)).filter(Boolean);
+    } catch (error) {
+      logCloudFallback('list', error);
+    }
+  }
+
+  return localStore.filterRecords(filters).map((item) => normalizeRecord(item));
+}
+
+async function getStatistics(time = '本年') {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('stats', { time });
+    } catch (error) {
+      logCloudFallback('stats', error);
+    }
+  }
+
+  const overview = localStore.getOverview(time);
+
+  return {
+    overview,
+    sceneStats: localStore.getSceneStats(time)
+  };
+}
+
+async function getRecordDetail(id) {
+  if (canUseCloud()) {
+    try {
+      const record = await callRecordFunction('detail', { id });
+      return record ? normalizeRecord(record) : null;
+    } catch (error) {
+      logCloudFallback('detail', error);
+    }
+  }
+
+  return localStore.getRecordById(id);
+}
+
+async function saveRecord(record) {
+  const payload = await prepareRecordPayload(record);
+
+  if (canUseCloud()) {
+    try {
+      const savedRecord = await callRecordFunction('save', { record: payload });
+      const normalizedRecord = normalizeRecord(savedRecord);
+      if (normalizedRecord) {
+        return normalizedRecord;
+      }
+      const matchedRecord = await findSavedRecordFromCloud(payload);
+      if (matchedRecord) {
+        return matchedRecord;
+      }
+      enableLocalMode('云端保存后无法回读详情');
+    } catch (error) {
+      logCloudFallback('save', error);
+    }
+  }
+
+  localStore.saveRecord(payload);
+
+  if (payload.id) {
+    return localStore.getRecordById(payload.id) || payload;
+  }
+
+  return localStore.listRecords()[0] || payload;
+}
+
+async function saveBatchRecords(records = []) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('saveBatch', { records });
+    } catch (error) {
+      logCloudFallback('saveBatch', error);
+    }
+  }
+
+  return localStore.saveBatchRecords(records);
+}
+
+async function transcribeAudio(filePath, options = {}) {
+  if (!filePath) {
+    throw new Error('缺少音频文件');
+  }
+
+  if (!canUseCloud()) {
+    throw new Error('云能力不可用');
+  }
+
+  try {
+    const uploadResult = await uploadFile(createCloudPath('voice', filePath), filePath);
+    return await callRecordFunction('transcribe', {
+      fileID: uploadResult.fileID,
+      language: options.language || 'zh',
+      prompt: options.prompt || ''
+    });
+  } catch (error) {
+    if (isFunctionNotFoundError(error) || isFunctionTimeoutError(error)) {
+      if (isFunctionTimeoutError(error)) {
+        throw new Error('语音识别超时，请在云函数高级设置中调大 recordService 超时时间后重试');
+      }
+      throw new Error('语音识别服务不可用，请确认云函数已部署最新版本');
+    } else if (isServiceBalanceInsufficientError(error)) {
+      throw new Error('语音识别服务余额不足，请充值后重试');
+    } else {
+      logCloudFallback('transcribe', error);
+    }
+    throw error;
+  }
+}
+
+async function recognizePhoto(filePath) {
+  if (!filePath) {
+    throw new Error('缺少图片文件');
+  }
+
+  if (!canUseCloud()) {
+    throw new Error('云能力不可用');
+  }
+
+  try {
+    const uploadResult = await uploadFile(createCloudPath('ocr', filePath), filePath);
+    return await callRecordFunction('recognizePhoto', {
+      fileID: uploadResult.fileID
+    });
+  } catch (error) {
+    if (isFunctionNotFoundError(error) || isFunctionTimeoutError(error)) {
+      if (isFunctionTimeoutError(error)) {
+        throw new Error('图片识别超时，请在云函数高级设置中将 recordService 超时时间调大到 20-60 秒后重试');
+      }
+      throw new Error('图片识别服务不可用，请确认云函数已部署最新版本');
+    } else if (isServiceBalanceInsufficientError(error)) {
+      throw new Error('图片识别服务余额不足，请充值后重试');
+    } else {
+      logCloudFallback('recognizePhoto', error);
+    }
+    throw error;
+  }
+}
+
+async function deleteRecord(id) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('delete', { id });
+    } catch (error) {
+      logCloudFallback('delete', error);
+    }
+  }
+
+  return localStore.deleteRecord(id);
+}
+
+async function clearAllData() {
+  let cloudResult = null;
+
+  if (canUseCloud()) {
+    try {
+      cloudResult = await callRecordFunction('clearAll');
+      resetCloudMode();
+    } catch (error) {
+      logCloudFallback('clearAll', error);
+    }
+  }
+
+  localStore.clearAllRecords();
+  wx.removeStorageSync('userInfo');
+  wx.removeStorageSync('profileFetched');
+
+  const app = getApp();
+  if (app && app.globalData && app.globalData.userInfo) {
+    app.globalData.userInfo = {
+      avatarUrl: '',
+      nickName: ''
+    };
+  }
+
+  return cloudResult || {
+    count: 0
+  };
+}
+
+module.exports = {
+  clearAllData,
+  deleteRecord,
+  getDashboardData,
+  getRecordDetail,
+  getRecordList,
+  getStatistics,
+  recognizePhoto,
+  saveBatchRecords,
+  saveRecord,
+  transcribeAudio
+};

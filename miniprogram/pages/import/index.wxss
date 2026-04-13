@@ -1,0 +1,416 @@
+.container {
+  padding: 12px 0 calc(150px + env(safe-area-inset-bottom));
+}
+
+.hero {
+  margin-top: 0;
+}
+
+.hero-title {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.hero-desc {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #86909C;
+}
+
+.photo-box {
+  margin-top: 16px;
+  border-radius: 12px;
+  border: 1px dashed #D0D5DD;
+  background: #F7F8FA;
+  height: 188px;
+  overflow: hidden;
+}
+
+.photo-image {
+  width: 100%;
+  height: 100%;
+}
+
+.photo-placeholder {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.hero-icon {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 10px;
+}
+
+.photo-placeholder-text {
+  font-size: 14px;
+  color: #4E5969;
+}
+
+.photo-actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 10px;
+}
+
+.photo-actions .outline-btn {
+  flex: 1;
+}
+
+.photo-recognize-btn {
+  border-color: #A9E0B8;
+  background: #EEF9F1;
+  color: #2FA645;
+}
+
+.voice-card {
+  margin-top: 18px;
+}
+
+.voice-status {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #F7F8FA;
+}
+
+.voice-tag {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1D2129;
+}
+
+.voice-desc {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #86909C;
+}
+
+.voice-button {
+  margin-top: 16px;
+  height: 52px;
+  border-radius: 26px;
+  background: var(--success-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+}
+
+.voice-button-active {
+  background: #44A71E;
+}
+
+.voice-button-pressing {
+  transform: scale(0.98);
+}
+
+.voice-button-recording {
+  box-shadow: 0 6px 18px rgba(103, 194, 58, 0.36);
+  animation: voicePulse 1.1s ease-in-out infinite;
+}
+
+.voice-button-transcribing {
+  background: #86909C;
+  box-shadow: none;
+  animation: voiceBreath 1.4s ease-in-out infinite;
+}
+
+.voice-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 8px;
+}
+
+.voice-button-text {
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.excel-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.outline-btn {
+  margin: 0;
+  padding: 0 14px;
+  line-height: 36px;
+  border-radius: 18px;
+  border: 1px solid #FED9A6;
+  background: #FFF7E8;
+  color: #FF7D00;
+  font-size: 13px;
+}
+
+.text-card {
+  padding-bottom: 14px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.mini-btn {
+  margin: 0;
+  padding: 0 14px;
+  height: 32px;
+  line-height: 32px;
+  border-radius: 16px;
+  background: #F2F3F5;
+  color: #4E5969;
+  font-size: 12px;
+}
+
+.import-textarea {
+  width: 100%;
+  min-height: 168px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #F7F8FA;
+  box-sizing: border-box;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-main);
+}
+
+.textarea-placeholder {
+  color: #C9CDD4;
+}
+
+.tips-box {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #F2F9FF;
+}
+
+.tips-text {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #4080FF;
+}
+
+.file-tag {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #4E5969;
+}
+
+.result-total {
+  font-size: 13px;
+  color: #67C23A;
+}
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-item {
+  padding: 14px;
+  border-radius: 12px;
+  background: #F7F8FA;
+}
+
+.record-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.secondary-row {
+  margin-top: 10px;
+}
+
+.record-name,
+.record-amount,
+.record-remark {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #FFFFFF;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.record-name {
+  flex: 1;
+}
+
+.record-amount {
+  width: 120px;
+  text-align: right;
+  color: var(--success-color);
+  font-weight: 600;
+}
+
+.record-remark {
+  flex: 1;
+}
+
+.remove-btn {
+  width: 44px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--primary-color);
+}
+
+.empty-state {
+  padding: 22px 0 18px;
+  text-align: center;
+}
+
+.empty-text {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #86909C;
+}
+
+.add-row-btn {
+  margin-top: 16px;
+  text-align: center;
+  color: #4080FF;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.setting-label {
+  font-size: 15px;
+  color: var(--text-main);
+}
+
+.picker-wrap {
+  flex: 1;
+}
+
+.picker-value {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: 15px;
+  color: var(--text-main);
+}
+
+.arrow-icon {
+  width: 16px;
+  height: 16px;
+  margin-left: 4px;
+}
+
+.border-none {
+  border-bottom: none;
+}
+
+.bottom-space {
+  height: 0;
+}
+
+.bottom-fixed {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  padding: 12px 16px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  background: #FFFFFF;
+  box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.04);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  z-index: 99;
+}
+
+.bottom-cancel,
+.bottom-confirm {
+  margin: 0;
+  height: 46px;
+  line-height: 46px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bottom-cancel::after,
+.bottom-confirm::after {
+  border: none;
+}
+
+.bottom-btn-text {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 1px;
+}
+
+.bottom-cancel {
+  flex: 1;
+  background: #FFFFFF;
+  color: #4E5969;
+  border: 1px solid #E5E6EB;
+}
+
+.bottom-confirm {
+  flex: 1.6;
+  background: var(--primary-color);
+  color: #FFFFFF;
+}
+
+@keyframes voicePulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes voiceBreath {
+  0% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.78;
+  }
+}

@@ -1,0 +1,123 @@
+<view class="container">
+  <view class="type-switch">
+    <view class="type-btn {{currentType === 'expense' ? 'active-expense' : ''}}" bindtap="switchType" data-type="expense">随礼</view>
+    <view class="type-btn {{currentType === 'income' ? 'active-income' : ''}}" bindtap="switchType" data-type="income">收礼</view>
+  </view>
+
+  <view class="batch-section card" wx:if="{{currentType === 'income'}}">
+    <text class="batch-title text-gray">高效批量收礼</text>
+    <view class="batch-actions">
+      <view class="batch-item" bindtap="handleBatch" data-action="photo">
+        <view class="batch-icon-wrap">
+          <image class="batch-icon" src="/images/icons/camera-blue.svg" mode="aspectFit"></image>
+        </view>
+        <text class="batch-text">拍照识别</text>
+      </view>
+      <view class="batch-item" bindtap="handleBatch" data-action="voice">
+        <view class="batch-icon-wrap">
+          <image class="batch-icon" src="/images/icons/mic-green.svg" mode="aspectFit"></image>
+        </view>
+        <text class="batch-text">语音录入</text>
+      </view>
+      <view class="batch-item" bindtap="handleBatch" data-action="excel">
+        <view class="batch-icon-wrap">
+          <image class="batch-icon" src="/images/icons/excel-orange.svg" mode="aspectFit"></image>
+        </view>
+        <text class="batch-text">Excel导入</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="form-group card">
+    <view class="amount-wrap">
+      <text class="amount-label text-gray">金额 (元)</text>
+      <view class="amount-input-wrap">
+        <text class="amount-symbol text-primary">¥</text>
+        <input class="amount-input" type="digit" placeholder="0.00" placeholder-class="amount-placeholder" value="{{formData.amount}}" bindinput="onAmountInput" />
+      </view>
+    </view>
+    
+    <view class="form-item">
+      <view class="item-left">
+        <image class="item-icon" src="/images/icons/user-gray.svg" mode="aspectFit"></image>
+        <text class="label">姓名</text>
+      </view>
+      <input class="input" placeholder="输入对方姓名" placeholder-class="text-gray" value="{{formData.name}}" bindinput="onNameInput" />
+    </view>
+
+    <view class="form-item">
+      <view class="item-left">
+        <image class="item-icon" src="/images/icons/tag-gray.svg" mode="aspectFit"></image>
+        <text class="label">场景</text>
+      </view>
+      <picker class="picker-wrap" mode="selector" range="{{sceneOptions}}" bindchange="onSceneChange">
+        <view class="picker">
+          {{formData.scene || '请选择'}}
+          <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+
+    <view class="form-item border-none">
+      <view class="item-left">
+        <image class="item-icon" src="/images/icons/calendar-gray.svg" mode="aspectFit"></image>
+        <text class="label">日期</text>
+      </view>
+      <picker class="picker-wrap" mode="date" bindchange="onDateChange">
+        <view class="picker">
+          {{formData.date}}
+          <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+  </view>
+
+  <view class="form-group card">
+    <view class="form-item">
+      <view class="item-left">
+        <image class="item-icon" src="/images/icons/pencil-gray.svg" mode="aspectFit"></image>
+        <text class="label">备注</text>
+      </view>
+      <input class="input" placeholder="添加备注信息 (选填)" placeholder-class="text-gray" value="{{formData.remark}}" bindinput="onRemarkInput" />
+    </view>
+
+    <view class="form-item">
+      <view class="item-left">
+        <image class="item-icon" src="/images/icons/bell-gray.svg" mode="aspectFit"></image>
+        <text class="label">回礼提醒</text>
+      </view>
+      <switch checked="{{formData.needReminder}}" bindchange="onReminderChange" color="#F56C6C" />
+    </view>
+
+    <view class="form-item border-none" wx:if="{{formData.needReminder}}">
+      <view class="item-left">
+        <text class="label" style="margin-left: 28px;">提醒日期</text>
+      </view>
+      <picker class="picker-wrap" mode="date" bindchange="onReminderDateChange">
+        <view class="picker">
+          {{formData.reminderDate || '请选择日期'}}
+          <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+
+    <view class="form-item-vertical">
+      <view class="item-left">
+        <image class="item-icon" src="/images/icons/pic-gray.svg" mode="aspectFit"></image>
+        <text class="label">凭证 (选填)</text>
+      </view>
+      <view class="upload-area" bindtap="uploadImage">
+        <image wx:if="{{formData.voucher}}" src="{{formData.voucher}}" mode="aspectFill" class="voucher-img"></image>
+        <view wx:else class="upload-placeholder">
+          <image class="camera-icon" src="/images/icons/camera-gray.svg" mode="aspectFit"></image>
+          <text class="upload-text">添加</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-fixed">
+    <button class="btn-cancel" bindtap="cancel">取消</button>
+    <button class="btn-save" bindtap="save">保存</button>
+  </view>
+</view>
