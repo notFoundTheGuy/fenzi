@@ -7,6 +7,20 @@
     <text class="quick-add-desc text-gray">记录随礼 / 收礼</text>
   </view>
 
+  <view class="lastyear-bar" wx:if="{{lastYearVisible && lastYearRecords.length > 0}}" bindtap="goToLastYear">
+    <view class="lastyear-content">
+      <text class="lastyear-icon">📅</text>
+      <scroll-view class="lastyear-scroll" scroll-x>
+        <view class="lastyear-items">
+          <view class="lastyear-item" wx:for="{{lastYearRecords}}" wx:key="id">
+            <text class="lastyear-text">去年今日：你给{{item.name}}随礼{{item.amount}}元（{{item.scene}}）</text>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+    <text class="lastyear-close" catchtap="dismissLastYear">×</text>
+  </view>
+
   <view class="overview-card card">
     <view class="card-header" bindtap="goToStatistics">
       <view class="header-left">
@@ -42,7 +56,7 @@
     </view>
   </view>
 
-  <view class="reminder-card card" bindtap="goToReminders">
+  <view class="reminder-card card" bindtap="goToGiftReminders">
     <view class="card-header">
       <view class="header-left">
         <image class="header-icon" src="/images/icons/home-bell.svg" mode="aspectFit"></image>
@@ -67,43 +81,35 @@
     </view>
   </view>
 
-  <view class="recent-card card">
-    <view class="card-header" bindtap="goToList">
+  <view class="memo-card card" bindtap="goToMemoPage">
+    <view class="card-header">
       <view class="header-left">
-        <image class="header-icon" src="/images/icons/home-clock.svg" mode="aspectFit"></image>
-        <text class="title">近期记录</text>
+        <text class="memo-icon">📝</text>
+        <text class="title">备忘提醒</text>
       </view>
-      <view class="header-right">
-        <text class="text-gray">全部</text>
-        <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+      <view class="memo-header-right">
+        <view class="memo-count" wx:if="{{memoPendingCount > 0}}">{{memoPendingCount}}条待完成</view>
+        <view class="memo-all-done" wx:else>
+          <text class="all-done-text">全部完成</text>
+          <text class="add-memo-link">+新增</text>
+        </view>
       </view>
-    </view>
-    
-    <view class="record-list">
-      <block wx:if="{{recentRecords.length}}">
-        <block wx:for="{{recentRecords}}" wx:key="id">
-          <view class="record-item" bindtap="goToDetail" data-id="{{item.id}}">
-            <view class="record-icon-wrap {{item.type === 'expense' ? 'expense-bg' : 'income-bg'}}">
-              <image class="record-icon" src="{{item.type === 'expense' ? '/images/icons/gift-red.svg' : '/images/icons/hand-coin-green.svg'}}" mode="aspectFit"></image>
-            </view>
-            <view class="record-info">
-              <text class="record-title">{{item.name}} - {{item.scene}}</text>
-              <text class="record-date text-gray">{{item.date}}</text>
-            </view>
-            <view class="record-amount {{item.type === 'expense' ? 'text-primary' : 'text-success'}}">
-              <text class="amount-prefix">{{item.type === 'expense' ? '-¥' : '+¥'}}</text>
-              <text class="amount-value">{{item.amount}}</text>
-            </view>
-          </view>
-        </block>
-      </block>
-      <view wx:else class="text-gray">还没有记录，去新增第一笔吧</view>
     </view>
   </view>
 
-  <view class="ad-banner">
-    <view class="ad-tag">广告</view>
-    <text class="text-gray">流量主广告位</text>
+  <view class="quick-entry">
+    <view class="entry-item" bindtap="goToLuckyday">
+      <view class="entry-icon-wrap luckyday-bg">
+        <text class="entry-emoji">🏮</text>
+      </view>
+      <text class="entry-text">黄道吉日</text>
+    </view>
+    <view class="entry-item" bindtap="goToFortune">
+      <view class="entry-icon-wrap fortune-bg">
+        <text class="entry-emoji">🔮</text>
+      </view>
+      <text class="entry-text">运势测算</text>
+    </view>
   </view>
 
   <view class="bottom-space"></view>

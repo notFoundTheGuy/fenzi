@@ -1,0 +1,226 @@
+<view class="container">
+  <view class="disclaimer-bar" wx:if="{{disclaimerVisible}}">
+    <text class="disclaimer-text">本功能仅为民俗趣味参考，不构成决策建议</text>
+    <text class="disclaimer-close" bindtap="closeDisclaimer">×</text>
+  </view>
+
+  <view class="scene-filter">
+    <scroll-view class="scene-scroll" scroll-x>
+      <view class="scene-tags">
+        <view
+          class="scene-tag {{currentScene === item ? 'scene-tag-active' : ''}}"
+          wx:for="{{sceneOptions}}"
+          wx:key="*this"
+          bindtap="onSceneTap"
+          data-scene="{{item}}"
+        >{{item}}</view>
+      </view>
+    </scroll-view>
+  </view>
+
+  <view class="calendar-card card">
+    <view class="calendar-header">
+      <view class="month-nav" bindtap="onMonthChange" data-dir="prev">
+        <text class="nav-arrow">‹</text>
+      </view>
+      <text class="month-title">{{currentYear}}年{{currentMonth}}月</text>
+      <view class="month-nav" bindtap="onMonthChange" data-dir="next">
+        <text class="nav-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="week-header">
+      <text class="week-day" wx:for="{{['日','一','二','三','四','五','六']}}" wx:key="*this">{{item}}</text>
+    </view>
+
+    <view class="calendar-grid">
+      <view
+        class="day-cell {{item.status}} {{selectedDay === item.day ? 'day-selected' : ''}}"
+        wx:for="{{calendarDays}}"
+        wx:key="index"
+        bindtap="onDayTap"
+        data-day="{{item.day}}"
+        data-status="{{item.status}}"
+      >
+        <text wx:if="{{item.day}}" class="day-text">{{item.day}}</text>
+        <text wx:if="{{item.status === 'lucky'}}" class="day-mark mark-lucky">宜</text>
+        <text wx:if="{{item.status === 'taboo'}}" class="day-mark mark-taboo">忌</text>
+      </view>
+    </view>
+
+    <view class="legend">
+      <view class="legend-item">
+        <view class="legend-dot dot-lucky"></view>
+        <text class="legend-text">{{descriptions.lucky || '宜'}}</text>
+      </view>
+      <view class="legend-item">
+        <view class="legend-dot dot-taboo"></view>
+        <text class="legend-text">{{descriptions.taboo || '忌'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="selected-info card" wx:if="{{dayDetail}}">
+    <view class="info-header">
+      <view class="info-date-wrap">
+        <text class="info-date">{{selectedDateStr}}</text>
+        <text class="info-zodiac">属{{dayDetail.zodiac}}年</text>
+      </view>
+      <view class="info-status {{dayDetail.status === 'lucky' ? 'status-lucky' : dayDetail.status === 'taboo' ? 'status-taboo' : 'status-normal'}}">
+        {{dayDetail.status === 'lucky' ? '吉日' : dayDetail.status === 'taboo' ? '忌日' : '平日'}}
+      </view>
+    </view>
+
+    <view class="info-meta-row">
+      <view class="meta-item">
+        <text class="meta-label">五行</text>
+        <text class="meta-value">{{dayDetail.wuXing}}</text>
+      </view>
+      <view class="meta-item">
+        <text class="meta-label">冲</text>
+        <text class="meta-value">冲{{dayDetail.chong}}({{dayDetail.sha}})</text>
+      </view>
+    </view>
+
+    <view class="info-yiji" wx:if="{{dayDetail.yiItems.length > 0}}">
+      <text class="yiji-label yiji-yi">宜</text>
+      <view class="yiji-tags">
+        <text class="yiji-tag yi-tag" wx:for="{{dayDetail.yiItems}}" wx:key="*this">{{item}}</text>
+      </view>
+    </view>
+
+    <view class="info-yiji" wx:if="{{dayDetail.jiItems.length > 0}}">
+      <text class="yiji-label yiji-ji">忌</text>
+      <view class="yiji-tags">
+        <text class="yiji-tag ji-tag" wx:for="{{dayDetail.jiItems}}" wx:key="*this">{{item}}</text>
+      </view>
+    </view>
+
+    <text class="info-desc">{{dayDetail.description}}</text>
+
+    <view class="info-actions" wx:if="{{dayDetail.status === 'lucky'}}">
+      <text class="action-link action-link-add" bindtap="linkToAdd">新增随礼</text>
+      <text class="action-link-divider">|</text>
+      <text class="action-link action-link-memo" bindtap="linkToMemo">添加备忘</text>
+    </view>
+  </view>
+
+  <view class="custom-section card">
+    <view class="custom-header" bindtap="toggleCustom">
+      <view class="custom-left">
+        <text class="custom-title">专属择吉</text>
+        <text class="custom-hint">输入出生年份获取个性化择吉建议</text>
+      </view>
+      <text class="custom-toggle-btn">{{showCustom ? '收起' : '择吉'}}</text>
+    </view>
+
+    <view class="custom-content" wx:if="{{showCustom}}">
+      <view class="custom-form">
+        <view class="form-row">
+          <text class="form-label">出生年份</text>
+          <input
+            class="form-input"
+            type="number"
+            placeholder="输入出生年份"
+            value="{{birthYear}}"
+            bindinput="onBirthYearInput"
+            maxlength="4"
+          />
+        </view>
+        <view class="custom-btn-wrap">
+          <text class="custom-btn" bindtap="computeFortune">生成择吉建议</text>
+        </view>
+      </view>
+
+      <view class="custom-result" wx:if="{{customAdvice}}">
+        <text class="result-title">择吉建议</text>
+        <text class="result-text">{{customAdvice}}</text>
+        <view class="result-tags" wx:if="{{customConflict}}">
+          <text class="result-tag">属{{customZodiac}}</text>
+          <text class="result-tag result-tag-warn">冲{{customConflict}}</text>
+        </view>
+      </view>
+
+      <view class="fortune-result" wx:if="{{zodiacFortune}}">
+        <view class="fortune-header">
+          <text class="result-title">属{{zodiacFortune.zodiac}}流年运程</text>
+          <text class="fortune-overall">{{zodiacFortune.overall}}</text>
+        </view>
+        <view class="fortune-grid">
+          <view class="fortune-item">
+            <text class="fortune-item-label">事业运</text>
+            <text class="fortune-item-value">{{zodiacFortune.career}}</text>
+          </view>
+          <view class="fortune-item">
+            <text class="fortune-item-label">财运</text>
+            <text class="fortune-item-value">{{zodiacFortune.wealth}}</text>
+          </view>
+          <view class="fortune-item">
+            <text class="fortune-item-label">感情运</text>
+            <text class="fortune-item-value">{{zodiacFortune.love}}</text>
+          </view>
+          <view class="fortune-item">
+            <text class="fortune-item-label">健康运</text>
+            <text class="fortune-item-value">{{zodiacFortune.health}}</text>
+          </view>
+        </view>
+        <view class="fortune-extra">
+          <text class="fortune-extra-item">幸运数字：{{zodiacFortune.lucky}}</text>
+          <text class="fortune-extra-item">幸运色：{{zodiacFortune.color}}</text>
+          <text class="fortune-extra-item">吉位：{{zodiacFortune.direction}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="gua-section card" wx:if="{{guaXiang}}">
+    <view class="section-toggle-header" bindtap="toggleGua">
+      <view class="gua-header-left">
+        <text class="section-title">{{guaDateStr}}卦象</text>
+      </view>
+      <text class="section-toggle">{{guaExpanded ? '收起' : '展开'}}</text>
+    </view>
+    <view class="gua-content" wx:if="{{guaExpanded}}">
+      <view class="gua-main">
+        <text class="gua-symbol">{{guaXiang.symbol}}</text>
+        <view class="gua-info">
+          <view class="gua-name-wrap">
+            <text class="gua-name">{{guaXiang.name}}卦</text>
+            <text class="gua-level">{{guaXiang.level}}</text>
+          </view>
+          <text class="gua-desc">{{guaXiang.desc}}</text>
+        </view>
+      </view>
+      <view class="gua-detail-card">
+        <text class="gua-detail-title">卦象解读</text>
+        <text class="gua-detail-text">{{guaXiang.detail}}</text>
+      </view>
+      <view class="gua-advice" wx:if="{{guaXiang.yi}}">
+        <view class="gua-advice-row">
+          <text class="gua-advice-label gua-advice-yi">宜</text>
+          <text class="gua-advice-text">{{guaXiang.yi}}</text>
+        </view>
+        <view class="gua-advice-row" wx:if="{{guaXiang.ji}}">
+          <text class="gua-advice-label gua-advice-ji">忌</text>
+          <text class="gua-advice-text">{{guaXiang.ji}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="shichen-section card" wx:if="{{dayDetail && dayDetail.shiChen.length > 0}}">
+    <view class="section-toggle-header" bindtap="toggleShichen">
+      <text class="section-title">时辰宜忌</text>
+      <text class="section-toggle">{{shichenExpanded ? '收起' : '展开'}}</text>
+    </view>
+    <view class="shichen-list" wx:if="{{shichenExpanded}}">
+      <view class="shichen-item" wx:for="{{dayDetail.shiChen}}" wx:key="name">
+        <view class="shichen-left">
+          <text class="shichen-name">{{item.name}}</text>
+          <text class="shichen-time">{{item.time}}</text>
+        </view>
+        <text class="shichen-yi">{{item.yi}}</text>
+      </view>
+    </view>
+  </view>
+</view>

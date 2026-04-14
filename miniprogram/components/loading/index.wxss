@@ -26,10 +26,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 240, 240, 0.7));
+  backdrop-filter: blur(10px);
   padding: 24px 32px;
   border-radius: 16px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 30px rgba(204, 160, 7, 0.15);
+  border: 1px solid rgba(204, 160, 7, 0.1);
 }
 
 .spinner {
@@ -47,7 +49,7 @@
   display: inline-block;
   position: absolute;
   top: 0;
-  background-color: var(--primary-color, #F56C6C);
+  background: linear-gradient(135deg, #cca007, #e2b850);
   border-radius: 100%;
   animation: sk-bounce 2.0s infinite ease-in-out;
 }
@@ -55,7 +57,7 @@
 .dot2 {
   top: auto;
   bottom: 0;
-  background-color: var(--success-color, #67C23A);
+  background: linear-gradient(135deg, #e2b850, #e5cb83);
   animation-delay: -1.0s;
 }
 

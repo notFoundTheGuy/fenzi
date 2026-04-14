@@ -1,8 +1,9 @@
 .container {
   padding: 0 0 calc(var(--tabbar-safe-area) + 12px) 0;
+  background: linear-gradient(180deg, #ddc3a3 0%, #d0cabe 50%, #eef3f1 100%);
+  min-height: 100vh;
 }
 
-/* 通用卡片头部 */
 .card-header {
   display: flex;
   justify-content: space-between;
@@ -33,23 +34,26 @@
   margin-left: 4px;
 }
 
-/* 顶部快捷入口 */
 .quick-add-card {
   display: flex;
+  margin-top: 16px;
   flex-direction: column;
   align-items: center;
   padding: 24px 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 240, 240, 0.7));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(204, 160, 7, 0.08);
 }
 .quick-add-btn {
   width: 60px;
   height: 60px;
-  background-color: var(--primary-color);
+  background: linear-gradient(135deg, #cca007, #e2b850, #e5cb83);
   border-radius: 30px;
   display: flex;
   justify-content: center;
   align-items: center;
   margin-bottom: 12px;
-  box-shadow: 0 4px 12px rgba(245, 108, 108, 0.3);
+  box-shadow: 0 4px 12px rgba(204, 160, 7, 0.3);
 }
 .plus-icon {
   color: #FFF;
@@ -69,10 +73,64 @@
   color: #999;
 }
 
-/* 概览卡片 */
+.lastyear-bar {
+  display: flex;
+  align-items: center;
+  margin: 8px 16px;
+  padding: 10px 12px;
+  background: linear-gradient(135deg, rgba(204, 160, 7, 0.08), rgba(255, 240, 240, 0.5));
+  border: 1px solid rgba(204, 160, 7, 0.15);
+  border-radius: 8px;
+}
+
+.lastyear-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lastyear-icon {
+  font-size: 16px;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.lastyear-scroll {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.lastyear-items {
+  display: flex;
+  gap: 16px;
+}
+
+.lastyear-item {
+  display: inline-flex;
+}
+
+.lastyear-text {
+  font-size: 13px;
+  color: #cca007;
+  white-space: nowrap;
+}
+
+.lastyear-close {
+  font-size: 18px;
+  color: #CCC;
+  padding: 0 4px;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
 .overview-card {
   display: flex;
   flex-direction: column;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 240, 240, 0.7));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(204, 160, 7, 0.08);
 }
 .overview-content {
   display: flex;
@@ -117,10 +175,12 @@
   background-color: var(--border-color);
 }
 
-/* 提醒卡片 */
 .reminder-card {
   display: flex;
   flex-direction: column;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 240, 240, 0.7));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(204, 160, 7, 0.08);
 }
 .reminder-count {
   background-color: #FFF0F0;
@@ -176,7 +236,46 @@
   margin-left: 0;
 }
 
-/* 近期记录 */
+.memo-card {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 240, 240, 0.7));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(204, 160, 7, 0.08);
+}
+.memo-card .card-header {
+  margin-bottom: 0;
+}
+.memo-icon {
+  font-size: 18px;
+  margin-right: 8px;
+}
+.memo-header-right {
+  display: flex;
+  align-items: center;
+}
+.memo-count {
+  background-color: #FFF0F0;
+  color: var(--primary-color);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.memo-all-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.all-done-text {
+  font-size: 12px;
+  color: #67C23A;
+}
+.add-memo-link {
+  font-size: 12px;
+  color: var(--primary-color);
+  font-weight: 500;
+}
+
 .recent-card {
   display: flex;
   flex-direction: column;
@@ -247,7 +346,52 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 广告位 */
+.quick-entry {
+  display: flex;
+  justify-content: center;
+  margin: 8px 16px;
+  padding: 16px;
+  background-color: #FFF;
+  border-radius: 12px;
+}
+
+.entry-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px;
+}
+
+.entry-icon-wrap {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.luckyday-bg {
+  background: linear-gradient(135deg, rgba(204, 160, 7, 0.08), rgba(255, 240, 240, 0.5));
+  border: 1px solid rgba(204, 160, 7, 0.1);
+}
+
+.fortune-bg {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.08), rgba(237, 233, 254, 0.5));
+  border: 1px solid rgba(124, 58, 237, 0.1);
+}
+
+.entry-emoji {
+  font-size: 22px;
+}
+
+.entry-text {
+  font-size: 13px;
+  color: #333;
+  font-weight: 500;
+}
+
 .ad-banner {
   margin: 0 16px 12px 16px;
   height: 80px;

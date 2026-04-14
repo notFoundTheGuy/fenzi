@@ -1,11 +1,16 @@
 const {
-  getDashboardData
+  getDashboardData,
+  getRecordList
 } = require('../../utils/record-service');
 const {
   hideLoading,
   info,
   showLoading
 } = require('../../utils/feedback');
+const memoStore = require('../../utils/memo-store');
+const recordStore = require('../../utils/record-store');
+const reminderManager = require('../../utils/reminder-manager');
+const { formatAmount } = recordStore;
 
 Page({
   data: {
@@ -24,7 +29,10 @@ Page({
       total: '0.00',
       names: []
     },
-    recentRecords: []
+    recentRecords: [],
+    lastYearRecords: [],
+    lastYearVisible: false,
+    memoPendingCount: 0
   },
 
   onShow() {
@@ -35,18 +43,74 @@ Page({
     }
 
     this.refreshPageData();
+    reminderManager.checkAndShowReminders();
+    reminderManager.startReminderTimer();
+  },
+
+  onHide() {
+    reminderManager.stopReminderTimer();
   },
 
   async refreshPageData() {
     try {
       showLoading('加载中...');
       const data = await getDashboardData();
-      this.setData(data);
+      const lastYearRecords = await this.getLastYearRecords();
+      const memoPendingCount = memoStore.getPendingMemoCount();
+
+      this.setData({
+        ...data,
+        lastYearRecords,
+        lastYearVisible: lastYearRecords.length > 0,
+        memoPendingCount
+      });
     } catch (error) {
       info('首页数据加载失败');
     } finally {
       hideLoading();
     }
+  },
+
+  async getLastYearRecords() {
+    const now = new Date();
+    const currentMonth = now.getMonth() + 1;
+    const currentDay = now.getDate();
+    const currentYear = now.getFullYear();
+
+    let allRecords;
+    try {
+      allRecords = await getRecordList();
+    } catch (e) {
+      allRecords = recordStore.listRecords();
+    }
+
+    if (!Array.isArray(allRecords)) {
+      allRecords = recordStore.listRecords();
+    }
+
+    return allRecords.filter(r => {
+      if (!r.date) return false;
+      const parts = r.date.split('-');
+      if (parts.length !== 3) return false;
+      const year = parseInt(parts[0]);
+      const month = parseInt(parts[1]);
+      const day = parseInt(parts[2]);
+      if (month !== currentMonth || day !== currentDay) return false;
+      const yearsAgo = currentYear - year;
+      return yearsAgo >= 1 && yearsAgo <= 3;
+    }).slice(0, 3).map(r => ({
+      ...r,
+      amount: formatAmount(r.amount),
+      yearsAgo: currentYear - parseInt(r.date.split('-')[0])
+    }));
+  },
+
+  dismissLastYear() {
+    this.setData({ lastYearVisible: false });
+  },
+
+  goToLastYear() {
+    wx.navigateTo({ url: '/pages/lastyear/index' });
   },
 
   goToStatistics() {
@@ -55,8 +119,12 @@ Page({
     });
   },
 
-  goToReminders() {
-    info('待回礼提醒功能即将上线');
+  goToGiftReminders() {
+    wx.navigateTo({ url: '/pages/reminder/index' });
+  },
+
+  goToMemoPage() {
+    wx.navigateTo({ url: '/pages/memo/index' });
   },
 
   goToList() {
@@ -75,6 +143,14 @@ Page({
     wx.navigateTo({
       url: '/pages/add/index'
     });
+  },
+
+  goToLuckyday() {
+    wx.navigateTo({ url: '/pages/luckyday/index' });
+  },
+
+  goToFortune() {
+    wx.navigateTo({ url: '/pages/fortune/index' });
   },
 
   onShareAppMessage() {

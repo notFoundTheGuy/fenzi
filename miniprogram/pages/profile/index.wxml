@@ -6,7 +6,7 @@
     </button>
     <view class="user-detail">
       <input type="nickname" class="nickname" placeholder="微信用户" value="{{userInfo.nickName}}" bindblur="onInputNickname" />
-      <view class="user-tag">免费版用户</view>
+      <view class="user-tag {{isVip ? 'user-tag-vip' : ''}}">{{isVip ? 'PRO会员' : '免费版用户'}}</view>
     </view>
   </view>
 
@@ -17,22 +17,33 @@
         <image class="vip-icon" src="/images/icons/crown-yellow.svg" mode="aspectFit" style="width: 20px; height: 20px; margin-right: 4px;"></image>
         <text class="vip-title">PRO 会员</text>
       </view>
-      <text class="vip-desc">去广告 · 导出报表 · 无限容量</text>
+      <text class="vip-desc">所有功能已免费开放</text>
     </view>
     <view class="vip-right">
-      <button class="vip-btn" bindtap="openVip">敬请期待</button>
+      <button class="vip-btn" bindtap="openVip">已激活</button>
     </view>
   </view>
 
   <!-- 功能列表 1 -->
   <view class="menu-list card">
-    <view class="menu-item" bindtap="goToContacts">
-      <image class="menu-icon" src="/images/icons/users-blue.svg" mode="aspectFit"></image>
-      <text class="menu-text">常用联系人</text>
-      <text class="menu-value text-gray">已存 15 人</text>
+    <view class="menu-item" bindtap="goToMemos">
+      <text class="menu-emoji">📝</text>
+      <text class="menu-text">提醒备忘录</text>
       <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
     </view>
-    
+
+    <view class="menu-item" bindtap="goToLuckyday">
+      <text class="menu-emoji">🏮</text>
+      <text class="menu-text">择吉服务</text>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </view>
+
+    <view class="menu-item" bindtap="goToFortune">
+      <text class="menu-emoji">🔮</text>
+      <text class="menu-text">运势测算</text>
+      <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+    </view>
+
     <view class="menu-item" bindtap="openReminderSettings">
       <image class="menu-icon" src="/images/icons/bell-orange.svg" mode="aspectFit"></image>
       <text class="menu-text">提醒设置</text>
@@ -67,6 +78,6 @@
       <text class="link-divider">|</text>
       <text class="link-text">隐私政策</text>
     </view>
-    <text class="version-text text-gray">v1.0.0 · 人情记</text>
+    <text class="version-text text-gray">v2.0.0 · 人情记</text>
   </view>
 </view>

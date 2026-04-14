@@ -7,6 +7,8 @@ const {
   showLoading,
   success
 } = require('../../utils/feedback');
+const vipUtil = require('../../utils/vip-util');
+const recordStore = require('../../utils/record-store');
 
 Page({
   data: {
@@ -15,7 +17,11 @@ Page({
       nickName: ''
     },
     hasUserInfo: false,
-    msgNotify: true
+    msgNotify: true,
+    lastYearNotify: true,
+    isVip: false,
+    vipType: 'free',
+    contactCount: 0
   },
 
   onLoad() {
@@ -43,6 +49,7 @@ Page({
       });
     }
     this.syncFromGlobal();
+    this.updateVipStatus();
     if (typeof this.getTabBar === 'function' &&
         this.getTabBar()) {
       this.getTabBar().setData({
@@ -77,6 +84,17 @@ Page({
     });
   },
 
+  updateVipStatus() {
+    const status = vipUtil.getVipStatus();
+    const records = recordStore.listRecords();
+    const contactNames = new Set(records.map(r => r.name).filter(Boolean));
+    this.setData({
+      isVip: status.isVip,
+      vipType: status.type,
+      contactCount: contactNames.size
+    });
+  },
+
   persistUserInfo(patch) {
     const app = getApp();
     const nextUserInfo = app.updateUserInfo({
@@ -96,15 +114,46 @@ Page({
   },
 
   openVip() {
-    info('会员功能开发中，敬请期待');
+    wx.showModal({
+      title: 'PRO会员',
+      content: '当前所有功能已免费开放：\n· 无限备忘录条数\n· 重复提醒（每周/每年）\n· 批量操作备忘\n· 黄道吉日定制择吉\n· 无限记录容量\n· 导出报表',
+      showCancel: false,
+      confirmText: '知道了'
+    });
+  },
+
+  goToMemos() {
+    wx.navigateTo({ url: '/pages/memo/index' });
   },
 
   goToContacts() {
     info('常用联系人管理开发中');
   },
 
+  goToLuckyday() {
+    wx.navigateTo({ url: '/pages/luckyday/index' });
+  },
+
+  goToFortune() {
+    wx.navigateTo({ url: '/pages/fortune/index' });
+  },
+
   openReminderSettings() {
-    info('提醒设置开发中');
+    wx.showActionSheet({
+      itemList: [
+        this.data.msgNotify ? '关闭消息提醒' : '开启消息提醒',
+        this.data.lastYearNotify ? '关闭去年今天推送' : '开启去年今天推送'
+      ],
+      success: (res) => {
+        if (res.tapIndex === 0) {
+          this.setData({ msgNotify: !this.data.msgNotify });
+          info(this.data.msgNotify ? '已开启消息提醒' : '已关闭消息提醒');
+        } else if (res.tapIndex === 1) {
+          this.setData({ lastYearNotify: !this.data.lastYearNotify });
+          info(this.data.lastYearNotify ? '已开启去年今天推送' : '已关闭去年今天推送');
+        }
+      }
+    });
   },
 
   onMsgChange(e) {
@@ -151,7 +200,7 @@ Page({
   showAbout() {
     wx.showModal({
       title: '关于我们',
-      content: '随份子记账神器 v1.0.0\n让你的份子钱明明白白',
+      content: '随份子记账神器 v2.0.0\n让你的份子钱明明白白',
       showCancel: false
     });
   },

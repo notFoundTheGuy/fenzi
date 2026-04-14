@@ -1,0 +1,86 @@
+<view class="container">
+  <view class="top-bar">
+    <view class="filter-tabs">
+      <view
+        class="filter-tab {{currentFilter === item ? 'filter-tab-active' : ''}}"
+        wx:for="{{filterOptions}}"
+        wx:key="*this"
+        bindtap="onFilterChange"
+        data-index="{{index}}"
+      >{{item}}</view>
+    </view>
+    <view class="top-actions">
+      <text class="batch-btn" wx:if="{{!batchMode}}" bindtap="enterBatchMode">批量</text>
+      <text class="batch-btn" wx:if="{{batchMode}}" bindtap="exitBatchMode">取消</text>
+    </view>
+  </view>
+
+  <view class="memo-count" wx:if="{{pendingCount > 0}}">
+    <text class="count-text">待完成 {{pendingCount}} 条</text>
+    <text class="swipe-hint">← 左滑可操作</text>
+  </view>
+
+  <view class="memo-list">
+    <block wx:if="{{memos.length > 0}}">
+      <view class="memo-item" wx:for="{{memos}}" wx:key="id">
+        <view class="action-btns" wx:if="{{!batchMode}}">
+          <view class="btn complete-btn" catchtap="toggleComplete" data-id="{{item.id}}">
+            {{item.completed ? '撤销' : '完成'}}
+          </view>
+          <view class="btn delete-btn" catchtap="deleteMemo" data-id="{{item.id}}">删除</view>
+        </view>
+        <view
+          class="memo-card card swipe-card {{item.completed ? 'memo-completed' : ''}}"
+          style="transform: translateX({{item.offsetX || 0}}px);"
+          bindtap="goToEdit"
+          data-id="{{item.id}}"
+          data-index="{{index}}"
+          bindtouchstart="onItemTouchStart"
+          bindtouchmove="onItemTouchMove"
+          bindtouchend="onItemTouchEnd"
+          bindtouchcancel="onItemTouchEnd"
+        >
+          <view class="memo-checkbox" wx:if="{{batchMode}}" catchtap="toggleSelect" data-id="{{item.id}}">
+            <view class="checkbox {{item.selected ? 'checkbox-checked' : ''}}">
+              <text wx:if="{{item.selected}}">✓</text>
+            </view>
+          </view>
+          <view class="memo-content">
+            <view class="memo-header">
+              <text class="memo-title {{item.completed ? 'title-completed' : ''}}">{{item.title}}</text>
+              <view class="status-tag {{item.completed ? 'tag-completed' : 'tag-pending'}}">
+                {{item.completed ? '已完成' : '待完成'}}
+              </view>
+            </view>
+            <view class="memo-meta">
+              <text class="memo-time" wx:if="{{item.remindTime}}">{{item.remindTime}}</text>
+              <text class="memo-contact" wx:if="{{item.contactName}}">👤 {{item.contactName}}</text>
+            </view>
+            <text class="memo-remark" wx:if="{{item.remark}}">{{item.remark}}</text>
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <view class="empty-state" wx:else>
+      <text class="empty-icon">📝</text>
+      <text class="empty-text text-gray">暂无待办备忘，点击+添加随礼前待办吧～</text>
+    </view>
+  </view>
+
+  <view class="batch-bar" wx:if="{{batchMode}}">
+    <view class="select-all-btn" bindtap="toggleSelectAll">
+      <view class="select-all-checkbox {{isAllSelected ? 'checkbox-checked' : ''}}">
+        <text wx:if="{{isAllSelected}}">✓</text>
+      </view>
+      <text class="select-all-text">全选</text>
+    </view>
+    <button class="batch-complete-btn" bindtap="batchComplete">完成({{selectedIds.length}})</button>
+    <button class="batch-delete-btn" bindtap="batchDelete">删除({{selectedIds.length}})</button>
+  </view>
+
+  <view class="add-btn" bindtap="goToAdd">
+    <text class="add-icon">+</text>
+    <text class="add-text">新增备忘</text>
+  </view>
+</view>

@@ -1,0 +1,85 @@
+<view class="container">
+  <view class="tab-bar">
+    <view class="tab-item {{currentTab === 'gift' ? 'tab-active' : ''}}" bindtap="switchTab" data-tab="gift">
+      <text>待回礼</text>
+      <view class="tab-badge" wx:if="{{giftCount > 0}}">{{giftCount}}</view>
+    </view>
+    <view class="tab-item {{currentTab === 'memo' ? 'tab-active' : ''}}" bindtap="switchTab" data-tab="memo">
+      <text>备忘提醒</text>
+      <view class="tab-badge" wx:if="{{memoCount > 0}}">{{memoCount}}</view>
+    </view>
+  </view>
+
+  <view class="list-section" wx:if="{{currentTab === 'gift'}}">
+    <block wx:if="{{giftReminders.length > 0}}">
+      <view class="reminder-item card" wx:for="{{giftReminders}}" wx:key="id">
+        <view class="item-main" bindtap="goToRecord" data-id="{{item.id}}">
+          <view class="item-left">
+            <view class="icon-wrap expense-bg">
+              <image class="item-icon" src="/images/icons/gift-red.svg" mode="aspectFit"></image>
+            </view>
+            <view class="item-info">
+              <view class="item-top">
+                <text class="item-name">{{item.name}}</text>
+                <text class="scene-tag">{{item.scene}}</text>
+              </view>
+              <view class="item-meta">
+                <text class="meta-text {{item.isOverdue ? 'text-overdue' : 'text-normal'}}">提醒：{{item.reminderDisplay}}</text>
+                <text class="days-tag {{item.isOverdue ? 'tag-overdue' : 'tag-normal'}}">{{item.daysText}}</text>
+              </view>
+            </view>
+          </view>
+          <view class="item-right">
+            <text class="item-amount text-primary">¥{{item.amount}}</text>
+          </view>
+        </view>
+        <view class="item-actions">
+          <view class="action-btn memo-action" catchtap="createMemoFromRecord" data-name="{{item.name}}">建备忘</view>
+          <view class="action-btn dismiss-action" catchtap="dismissGiftReminder" data-id="{{item.id}}">关闭提醒</view>
+        </view>
+      </view>
+    </block>
+    <view class="empty-state" wx:else>
+      <text class="empty-icon">🎁</text>
+      <text class="empty-text text-gray">暂无待回礼提醒</text>
+      <text class="empty-hint text-gray">在添加收礼记录时开启「回礼提醒」即可</text>
+    </view>
+  </view>
+
+  <view class="list-section" wx:if="{{currentTab === 'memo'}}">
+    <block wx:if="{{memoReminders.length > 0}}">
+      <view class="reminder-item card" wx:for="{{memoReminders}}" wx:key="id">
+        <view class="item-main" bindtap="goToMemo" data-id="{{item.id}}">
+          <view class="item-left">
+            <view class="icon-wrap memo-bg">
+              <text class="memo-emoji">📝</text>
+            </view>
+            <view class="item-info">
+              <view class="item-top">
+                <text class="item-name">{{item.title}}</text>
+              </view>
+              <view class="item-meta">
+                <text class="meta-text {{item.isOverdue ? 'text-overdue' : 'text-normal'}}">提醒：{{item.remindTime}}</text>
+                <text class="days-tag {{item.isOverdue ? 'tag-overdue' : 'tag-normal'}}">{{item.daysText}}</text>
+              </view>
+              <text class="item-contact" wx:if="{{item.contactName}}">👤 {{item.contactName}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="item-actions">
+          <view class="action-btn complete-action" catchtap="completeMemoReminder" data-id="{{item.id}}">已完成</view>
+        </view>
+      </view>
+    </block>
+    <view class="empty-state" wx:else>
+      <text class="empty-icon">📝</text>
+      <text class="empty-text text-gray">暂无备忘提醒</text>
+      <text class="empty-hint text-gray">点击下方按钮新增备忘</text>
+    </view>
+  </view>
+
+  <view class="add-btn" bindtap="goToAddMemo">
+    <text class="add-icon">+</text>
+    <text class="add-text">新增备忘</text>
+  </view>
+</view>

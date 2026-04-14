@@ -1,0 +1,226 @@
+<view class="container">
+  <view class="disclaimer-bar">
+    <text class="disclaimer-text">本内容仅供传统文化娱乐参考，不构成任何人生决策依据</text>
+  </view>
+
+  <view class="module module-daily">
+    <view class="module-header module-header-daily">
+      <view class="module-title-wrap">
+        <text class="module-title">今日运势</text>
+        <text class="module-subtitle">{{guaDateStr}}</text>
+      </view>
+      <view class="share-trigger" bindtap="openShareModal" data-type="daily">
+        <text class="share-trigger-text">分享</text>
+      </view>
+    </view>
+
+    <view class="gua-block" wx:if="{{guaXiang}}">
+      <view class="gua-brief">
+        <text class="gua-symbol">{{guaXiang.symbol}}</text>
+        <view class="gua-info">
+          <view class="gua-name-row">
+            <text class="gua-name">{{guaXiang.name}}卦</text>
+            <text class="gua-level">{{guaXiang.level}}</text>
+          </view>
+          <text class="gua-desc">{{guaXiang.desc}}</text>
+        </view>
+      </view>
+      <view class="gua-detail-card">
+        <text class="gua-detail-title">卦象解读</text>
+        <text class="gua-detail-text">{{guaXiang.detail}}</text>
+      </view>
+      <view class="gua-advice" wx:if="{{guaXiang.yi}}">
+        <view class="gua-advice-row">
+          <text class="gua-advice-label gua-advice-yi">宜</text>
+          <text class="gua-advice-text">{{guaXiang.yi}}</text>
+        </view>
+        <view class="gua-advice-row" wx:if="{{guaXiang.ji}}">
+          <text class="gua-advice-label gua-advice-ji">忌</text>
+          <text class="gua-advice-text">{{guaXiang.ji}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="constellation-block">
+      <view class="cb-title">今日星座运势</view>
+      <view class="query-row">
+        <picker mode="selector" range="{{constellations}}" bindchange="onConstellationChange">
+          <view class="constellation-picker">
+            <text class="cp-text">{{constellation || '选择星座'}}</text>
+            <text class="picker-arrow">›</text>
+          </view>
+        </picker>
+      </view>
+      <view class="constellation-card" wx:if="{{constellationData}}">
+        <view class="cs-header">
+          <text class="cs-name">{{constellation}}</text>
+          <text class="cs-date">{{constellationData.date}}</text>
+          <text class="cs-element">{{constellationData.element}}象</text>
+        </view>
+        <text class="cs-today">{{constellationData.today}}</text>
+        <view class="cs-ratings">
+          <view class="cs-rating"><text class="cr-label">爱情</text><text class="cr-stars">{{constellationData.love}}</text></view>
+          <view class="cs-rating"><text class="cr-label">事业</text><text class="cr-stars">{{constellationData.career}}</text></view>
+          <view class="cs-rating"><text class="cr-label">财运</text><text class="cr-stars">{{constellationData.wealth}}</text></view>
+          <view class="cs-rating"><text class="cr-label">健康</text><text class="cr-stars">{{constellationData.health}}</text></view>
+        </view>
+        <view class="cs-lucky">
+          <text class="cs-lucky-item">幸运色：{{constellationData.luckyColor}}</text>
+          <text class="cs-lucky-item">幸运数字：{{constellationData.luckyNum}}</text>
+          <text class="cs-lucky-item">贵人：{{constellationData.bestSign}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="module module-mingli">
+    <view class="module-header module-header-mingli">
+      <view class="module-title-wrap">
+        <text class="module-title">命理测算</text>
+        <text class="module-subtitle">输入信息获取专属解读</text>
+      </view>
+      <view class="share-trigger" bindtap="openShareModal" data-type="mingli" wx:if="{{fortune || nameAnalysis}}">
+        <text class="share-trigger-text">分享</text>
+      </view>
+    </view>
+
+    <view class="info-form card">
+      <view class="form-section-title">姓名信息</view>
+      <view class="name-row">
+        <input class="name-input" placeholder="输入姓名（2-4字）" value="{{nameInput}}" bindinput="onNameInput" maxlength="4" />
+      </view>
+
+      <view class="form-section-title">出生信息</view>
+      <view class="birth-row">
+        <view class="birth-field">
+          <text class="birth-label">出生年份</text>
+          <input class="birth-input" type="number" placeholder="如1990" value="{{birthYear}}" bindinput="onBirthYearInput" maxlength="4" />
+        </view>
+        <view class="birth-field">
+          <text class="birth-label">性别</text>
+          <picker mode="selector" range="{{genderOptions}}" bindchange="onGenderChange">
+            <view class="birth-picker">
+              <text class="birth-picker-text">{{genderIndex >= 0 ? genderOptions[genderIndex] : '选择'}}</text>
+              <text class="birth-picker-arrow">›</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+      <view class="birth-row">
+        <view class="birth-field">
+          <text class="birth-label">出生月份</text>
+          <input class="birth-input" type="number" placeholder="如6" value="{{birthMonth}}" bindinput="onBirthMonthInput" maxlength="2" />
+        </view>
+        <view class="birth-field">
+          <text class="birth-label">出生日期</text>
+          <input class="birth-input" type="number" placeholder="如15" value="{{birthDay}}" bindinput="onBirthDayInput" maxlength="2" />
+        </view>
+      </view>
+      <view class="birth-hint"><text class="birth-hint-text">年份必填，月日可填（用于推算星座）</text></view>
+
+      <view class="form-action">
+        <text class="form-action-btn" bindtap="queryAll">开始测算</text>
+      </view>
+    </view>
+
+    <view class="result-area" wx:if="{{nameAnalysis || fortune || wealthData}}">
+      <view class="result-section" wx:if="{{nameAnalysis}}">
+        <view class="result-section-header">
+          <text class="rs-icon">✍️</text>
+          <text class="rs-title">姓名解读</text>
+          <text class="rs-tag">{{nameAnalysis.scoreText}}</text>
+        </view>
+        <view class="name-card">
+          <view class="name-main">
+            <text class="nm-name">{{nameAnalysis.name}}</text>
+            <text class="nm-trait-text">{{nameAnalysis.trait}}</text>
+          </view>
+          <view class="name-basis">
+            <text class="nb-title">解读依据：五格剖象法</text>
+            <text class="nb-desc">根据姓名的康熙字典笔画数，计算天格、人格、地格、总格、外格五组数理，对照81灵动数吉凶表进行解读。</text>
+          </view>
+          <view class="wuge-list">
+            <view class="wuge-item" wx:for="{{nameAnalysis.wugeList}}" wx:key="key">
+              <view class="wuge-top">
+                <text class="wuge-name">{{item.name}}</text>
+                <text class="wuge-num">{{item.num}}画</text>
+                <text class="wuge-luck wuge-luck-{{item.luckClass}}">{{item.luck}}</text>
+                <text class="wuge-wuxing">{{item.wuxing}}</text>
+              </view>
+              <text class="wuge-meaning">{{item.meaning}}</text>
+              <text class="wuge-basis">计算：{{item.basis}}</text>
+              <text class="wuge-desc">{{item.desc}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="result-section" wx:if="{{fortune}}">
+        <view class="result-section-header">
+          <text class="rs-icon">🐉</text>
+          <text class="rs-title">生肖运程</text>
+          <text class="rs-tag">属{{zodiac}}</text>
+        </view>
+        <view class="fortune-card">
+          <view class="fortune-zodiac">
+            <text class="zodiac-name">属{{zodiac}}</text>
+            <text class="zodiac-stars">{{fortune.overall}}</text>
+          </view>
+          <view class="fortune-grid">
+            <view class="fortune-item"><text class="fi-label">事业运</text><text class="fi-value">{{fortune.career}}</text></view>
+            <view class="fortune-item"><text class="fi-label">财运</text><text class="fi-value">{{fortune.wealth}}</text></view>
+            <view class="fortune-item"><text class="fi-label">感情运</text><text class="fi-value">{{fortune.love}}</text></view>
+            <view class="fortune-item"><text class="fi-label">健康运</text><text class="fi-value">{{fortune.health}}</text></view>
+          </view>
+          <view class="fortune-tags">
+            <text class="ft-item">幸运数字：{{fortune.lucky}}</text>
+            <text class="ft-item">幸运色：{{fortune.color}}</text>
+            <text class="ft-item">吉位：{{fortune.direction}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="result-section" wx:if="{{wealthData}}">
+        <view class="result-section-header">
+          <text class="rs-icon">💰</text>
+          <text class="rs-title">财运测算</text>
+          <text class="rs-tag">{{wealthData.type}}</text>
+        </view>
+        <view class="wealth-card">
+          <text class="wealth-desc">{{wealthData.desc}}</text>
+          <view class="wealth-detail">
+            <view class="wealth-detail-item"><text class="wd-label">财位方位</text><text class="wd-value">{{wealthData.direction}}</text></view>
+            <view class="wealth-detail-item"><text class="wd-label">旺财月份</text><text class="wd-value">{{wealthData.month}}</text></view>
+            <view class="wealth-detail-item"><text class="wd-label">幸运数字</text><text class="wd-value">{{wealthData.lucky}}</text></view>
+          </view>
+          <view class="wealth-advice"><text class="wa-label">理财建议</text><text class="wa-text">{{wealthData.advice}}</text></view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class="share-modal-mask" wx:if="{{showShareModal}}" bindtap="closeShareModal"></view>
+  <view class="share-modal {{showShareModal ? 'share-modal-show' : ''}}">
+    <view class="share-modal-header">
+      <text class="sm-title">分享运势</text>
+      <text class="sm-close" bindtap="closeShareModal">×</text>
+    </view>
+    <scroll-view class="share-preview-scroll" scroll-y>
+      <view class="share-preview">
+        <image wx:if="{{shareImagePath}}" class="share-preview-img" src="{{shareImagePath}}" mode="widthFix" />
+        <view wx:else class="share-loading">
+          <text class="share-loading-text">图片生成中...</text>
+        </view>
+      </view>
+    </scroll-view>
+    <view class="share-modal-footer">
+      <text class="share-save-btn" bindtap="saveShareImage">保存图片到相册</text>
+      <button class="share-forward-btn" open-type="share">转发给好友</button>
+    </view>
+    <view class="share-disclaimer">
+      <text class="sd-text">命理信息已脱敏处理，分享内容仅供娱乐参考</text>
+    </view>
+  </view>
+
+  <canvas type="2d" id="shareCanvas" class="share-canvas-hidden"></canvas>
+</view>

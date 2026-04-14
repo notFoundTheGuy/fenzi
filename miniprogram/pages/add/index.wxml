@@ -63,12 +63,16 @@
         <image class="item-icon" src="/images/icons/calendar-gray.svg" mode="aspectFit"></image>
         <text class="label">日期</text>
       </view>
-      <picker class="picker-wrap" mode="date" bindchange="onDateChange">
+      <picker class="picker-wrap" mode="date" bindchange="onDateChange" value="{{formData.date}}">
         <view class="picker">
           {{formData.date}}
           <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
         </view>
       </picker>
+    </view>
+
+    <view class="lucky-link" wx:if="{{showLuckyLink}}" bindtap="goToLuckyday">
+      <text class="lucky-text">🏮 查看黄道吉日</text>
     </view>
   </view>
 
@@ -96,6 +100,18 @@
       <picker class="picker-wrap" mode="date" bindchange="onReminderDateChange">
         <view class="picker">
           {{formData.reminderDate || '请选择日期'}}
+          <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
+        </view>
+      </picker>
+    </view>
+
+    <view class="form-item border-none" wx:if="{{formData.needReminder}}">
+      <view class="item-left">
+        <text class="label" style="margin-left: 28px;">提醒时间</text>
+      </view>
+      <picker class="picker-wrap" mode="time" bindchange="onReminderTimeChange" value="{{formData.reminderTime}}">
+        <view class="picker">
+          {{formData.reminderTime || '09:00'}}
           <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
         </view>
       </picker>

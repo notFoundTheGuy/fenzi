@@ -11,6 +11,10 @@ Page({
   data: {
     timeOptions: ['本月', '本年', '全部'],
     currentTime: '本年',
+    customStartDate: '',
+    customEndDate: '',
+    showCustomPicker: false,
+    customRangeDisplay: '',
     statData: {
       net: '+0.00',
       expense: '0.00',
@@ -36,14 +40,43 @@ Page({
 
   switchTime(e) {
     this.setData({
-      currentTime: e.currentTarget.dataset.time
+      currentTime: e.currentTarget.dataset.time,
+      showCustomPicker: false,
+      customRangeDisplay: ''
     });
     this.refreshStats();
   },
 
-  onTimeChange(e) {
+  openCustomPicker() {
+    this.setData({ showCustomPicker: true });
+  },
+
+  closeCustomPicker() {
+    this.setData({ showCustomPicker: false });
+  },
+
+  onStartDateChange(e) {
+    this.setData({ customStartDate: e.detail.value });
+  },
+
+  onEndDateChange(e) {
+    this.setData({ customEndDate: e.detail.value });
+  },
+
+  applyCustomRange() {
+    const { customStartDate, customEndDate } = this.data;
+    if (!customStartDate || !customEndDate) {
+      info('请选择起止日期');
+      return;
+    }
+    if (customStartDate > customEndDate) {
+      info('开始日期不能晚于结束日期');
+      return;
+    }
     this.setData({
-      currentTime: e.detail.value
+      currentTime: `${customStartDate}~${customEndDate}`,
+      customRangeDisplay: `${customStartDate} 至 ${customEndDate}`,
+      showCustomPicker: false
     });
     this.refreshStats();
   },

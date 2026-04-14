@@ -1,4 +1,5 @@
 const localStore = require('./record-store');
+const memoStore = require('./memo-store');
 
 const FUNCTION_NAME = 'recordService';
 let hasWarnedMissingFunction = false;
@@ -71,6 +72,11 @@ function isServiceBalanceInsufficientError(error) {
   return message.includes('"code":30001')
     || message.includes('balance is insufficient')
     || message.includes('余额不足');
+}
+
+function isValidationError(error) {
+  const message = String((error && error.message) || error || '');
+  return message.includes('数据校验失败');
 }
 
 function logCloudFallback(scene, error) {
@@ -199,6 +205,16 @@ async function getRecordList(filters = {}) {
 async function getStatistics(time = '本年') {
   if (canUseCloud()) {
     try {
+      if (time.includes('~')) {
+        const records = await callRecordFunction('list', { filters: { time: '全部' } });
+        const normalizedRecords = (records || []).map((item) => normalizeRecord(item)).filter(Boolean);
+        const localStore = require('./record-store');
+        const filteredRecords = localStore.filterRecordsFromArray(normalizedRecords, time);
+        return {
+          overview: localStore.getOverviewFromArray(filteredRecords),
+          sceneStats: localStore.getSceneStatsFromArray(filteredRecords)
+        };
+      }
       return await callRecordFunction('stats', { time });
     } catch (error) {
       logCloudFallback('stats', error);
@@ -242,6 +258,9 @@ async function saveRecord(record) {
       }
       enableLocalMode('云端保存后无法回读详情');
     } catch (error) {
+      if (isValidationError(error)) {
+        throw error;
+      }
       logCloudFallback('save', error);
     }
   }
@@ -260,6 +279,9 @@ async function saveBatchRecords(records = []) {
     try {
       return await callRecordFunction('saveBatch', { records });
     } catch (error) {
+      if (isValidationError(error)) {
+        throw error;
+      }
       logCloudFallback('saveBatch', error);
     }
   }
@@ -352,6 +374,7 @@ async function clearAllData() {
   }
 
   localStore.clearAllRecords();
+  memoStore.clearAllMemos();
   wx.removeStorageSync('userInfo');
   wx.removeStorageSync('profileFetched');
 
@@ -368,15 +391,152 @@ async function clearAllData() {
   };
 }
 
+async function getMemoList(filter) {
+  if (canUseCloud()) {
+    try {
+      const memos = await callRecordFunction('memoList');
+      if (!filter || filter === '全部') return memos;
+      if (filter === '待完成') return memos.filter(m => !m.completed);
+      if (filter === '已完成') return memos.filter(m => m.completed);
+      return memos;
+    } catch (error) {
+      logCloudFallback('memoList', error);
+    }
+  }
+
+  return memoStore.listMemos(filter);
+}
+
+async function getMemoDetail(id) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('memoDetail', { id });
+    } catch (error) {
+      logCloudFallback('memoDetail', error);
+    }
+  }
+
+  return memoStore.getMemoById(id);
+}
+
+async function saveMemo(memo) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('memoSave', { memo });
+    } catch (error) {
+      if (isValidationError(error)) {
+        throw error;
+      }
+      logCloudFallback('memoSave', error);
+    }
+  }
+
+  return memoStore.saveMemo(memo);
+}
+
+async function deleteMemo(id) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('memoDelete', { id });
+    } catch (error) {
+      logCloudFallback('memoDelete', error);
+    }
+  }
+
+  return memoStore.deleteMemo(id);
+}
+
+async function toggleMemoComplete(id) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('memoToggleComplete', { id });
+    } catch (error) {
+      logCloudFallback('memoToggleComplete', error);
+    }
+  }
+
+  return memoStore.toggleMemoComplete(id);
+}
+
+async function batchCompleteMemos(ids) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('memoBatchComplete', { ids });
+    } catch (error) {
+      logCloudFallback('memoBatchComplete', error);
+    }
+  }
+
+  return memoStore.batchComplete(ids);
+}
+
+async function batchDeleteMemos(ids) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('memoBatchDelete', { ids });
+    } catch (error) {
+      logCloudFallback('memoBatchDelete', error);
+    }
+  }
+
+  return memoStore.batchDelete(ids);
+}
+
+async function getOperationLogs(limit) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('logs', { limit: limit || 50 });
+    } catch (error) {
+      logCloudFallback('logs', error);
+    }
+  }
+
+  return [];
+}
+
+async function getBackups() {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('backups');
+    } catch (error) {
+      logCloudFallback('backups', error);
+    }
+  }
+
+  return [];
+}
+
+async function restoreBackup(backupId) {
+  if (canUseCloud()) {
+    try {
+      return await callRecordFunction('restoreBackup', { backupId });
+    } catch (error) {
+      logCloudFallback('restoreBackup', error);
+    }
+  }
+
+  throw new Error('云能力不可用，无法恢复备份');
+}
+
 module.exports = {
+  batchCompleteMemos,
+  batchDeleteMemos,
   clearAllData,
+  deleteMemo,
   deleteRecord,
+  getBackups,
   getDashboardData,
+  getMemoDetail,
+  getMemoList,
+  getOperationLogs,
   getRecordDetail,
   getRecordList,
   getStatistics,
   recognizePhoto,
+  restoreBackup,
   saveBatchRecords,
+  saveMemo,
   saveRecord,
+  toggleMemoComplete,
   transcribeAudio
 };

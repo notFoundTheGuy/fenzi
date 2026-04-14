@@ -7,7 +7,22 @@ cloud.init({
 });
 
 const db = cloud.database();
-const COLLECTION_NAME = 'records';
+const _ = db.command;
+
+const COLLECTION_RECORDS = 'records';
+const COLLECTION_MEMOS = 'memos';
+const COLLECTION_LOGS = 'operation_logs';
+const COLLECTION_BACKUPS = 'backups';
+
+const VALID_SCENES = ['结婚', '生子', '乔迁', '寿宴', '丧事吊唁', '升学', '生日', '其他'];
+const VALID_TYPES = ['income', 'expense'];
+const VALID_MEMO_REPEATS = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
+const MAX_NAME_LENGTH = 50;
+const MAX_REMARK_LENGTH = 200;
+const MAX_AMOUNT = 10000000;
+const MAX_BATCH_SIZE = 100;
+const MAX_BACKUP_AGE_DAYS = 30;
+const MAX_BACKUPS_PER_USER = 5;
 
 function formatDate(date) {
   const year = date.getFullYear();
@@ -59,34 +74,197 @@ function normalizeOutputRecord(record = {}) {
   };
 }
 
-async function ensureCollection() {
+function normalizeOutputMemo(memo = {}) {
+  const { _id, _openid, ...rest } = memo;
+  return {
+    id: _id,
+    ...rest
+  };
+}
+
+function validateRecordInput(record = {}) {
+  const errors = [];
+
+  const name = String(record.name || '').trim();
+  if (!name) {
+    errors.push('姓名不能为空');
+  } else if (name.length > MAX_NAME_LENGTH) {
+    errors.push(`姓名不能超过${MAX_NAME_LENGTH}个字符`);
+  }
+
+  const amount = Number(record.amount || 0);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    errors.push('金额必须为正数');
+  } else if (amount > MAX_AMOUNT) {
+    errors.push(`金额不能超过${MAX_AMOUNT}`);
+  }
+
+  if (record.type && !VALID_TYPES.includes(record.type)) {
+    errors.push('类型无效');
+  }
+
+  if (record.scene && !VALID_SCENES.includes(record.scene)) {
+    errors.push('场景无效');
+  }
+
+  const remark = String(record.remark || '').trim();
+  if (remark.length > MAX_REMARK_LENGTH) {
+    errors.push(`备注不能超过${MAX_REMARK_LENGTH}个字符`);
+  }
+
+  if (record.date && !/^\d{4}-\d{2}-\d{2}$/.test(record.date)) {
+    errors.push('日期格式无效');
+  }
+
+  if (record.needReminder && record.reminderDate) {
+    const reminderStr = String(record.reminderDate).trim();
+    if (!/^(\d{4}-\d{2}-\d{2})(\s\d{2}:\d{2})?$/.test(reminderStr)) {
+      errors.push('提醒日期格式无效');
+    }
+  }
+
+  return errors;
+}
+
+function validateMemoInput(memo = {}) {
+  const errors = [];
+
+  const title = String(memo.title || '').trim();
+  if (!title) {
+    errors.push('标题不能为空');
+  } else if (title.length > MAX_NAME_LENGTH) {
+    errors.push(`标题不能超过${MAX_NAME_LENGTH}个字符`);
+  }
+
+  if (memo.repeat && !VALID_MEMO_REPEATS.includes(memo.repeat)) {
+    errors.push('重复类型无效');
+  }
+
+  if (memo.remindTime) {
+    const timeStr = String(memo.remindTime).trim();
+    if (!/^(\d{4}-\d{2}-\d{2})(\s\d{2}:\d{2})?$/.test(timeStr)) {
+      errors.push('提醒时间格式无效');
+    }
+  }
+
+  const remark = String(memo.remark || '').trim();
+  if (remark.length > MAX_REMARK_LENGTH) {
+    errors.push(`备注不能超过${MAX_REMARK_LENGTH}个字符`);
+  }
+
+  return errors;
+}
+
+async function ensureCollection(name) {
   try {
-    await db.createCollection(COLLECTION_NAME);
+    await db.createCollection(name);
   } catch (error) {
     return null;
   }
 }
 
-async function fetchRecordsByWhere(whereClause) {
+async function logOperation(openid, action, detail = {}) {
+  try {
+    await ensureCollection(COLLECTION_LOGS);
+    await db.collection(COLLECTION_LOGS).add({
+      data: {
+        openid,
+        action,
+        detail,
+        timestamp: Date.now(),
+        createdAt: new Date()
+      }
+    });
+  } catch (error) {
+    console.error('logOperation failed:', error);
+  }
+}
+
+async function createBackup(openid, reason) {
+  try {
+    await ensureCollection(COLLECTION_BACKUPS);
+    const records = await listOwnedRawRecords(openid);
+    const memos = await listOwnedRawMemos(openid);
+
+    if (records.length === 0 && memos.length === 0) {
+      return { skipped: true, reason: '无数据需要备份' };
+    }
+
+    const backupData = {
+      openid,
+      reason,
+      recordCount: records.length,
+      memoCount: memos.length,
+      records: records,
+      memos: memos,
+      createdAt: Date.now()
+    };
+
+    await db.collection(COLLECTION_BACKUPS).add({
+      data: backupData
+    });
+
+    await cleanupOldBackups(openid);
+
+    return { success: true, recordCount: records.length, memoCount: memos.length };
+  } catch (error) {
+    console.error('createBackup failed:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+async function cleanupOldBackups(openid) {
+  try {
+    const cutoffTime = Date.now() - MAX_BACKUP_AGE_DAYS * 24 * 60 * 60 * 1000;
+    const backups = await fetchDocsByWhere(COLLECTION_BACKUPS, {
+      openid,
+      createdAt: _.lt(cutoffTime)
+    });
+
+    for (const backup of backups) {
+      await db.collection(COLLECTION_BACKUPS).doc(backup._id).remove();
+    }
+
+    const recentBackups = await fetchDocsByWhere(COLLECTION_BACKUPS, {
+      openid
+    });
+
+    const sortedBackups = recentBackups.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (sortedBackups.length > MAX_BACKUPS_PER_USER) {
+      const toRemove = sortedBackups.slice(MAX_BACKUPS_PER_USER);
+      for (const backup of toRemove) {
+        await db.collection(COLLECTION_BACKUPS).doc(backup._id).remove();
+      }
+    }
+  } catch (error) {
+    console.error('cleanupOldBackups failed:', error);
+  }
+}
+
+async function fetchDocsByWhere(collection, whereClause) {
   const pageSize = 100;
   let offset = 0;
   let hasMore = true;
-  const allRecords = [];
+  const allDocs = [];
 
   while (hasMore) {
-    const result = await db.collection(COLLECTION_NAME)
+    const result = await db.collection(collection)
       .where(whereClause)
       .skip(offset)
       .limit(pageSize)
       .get();
 
     const data = result.data || [];
-    allRecords.push(...data);
+    allDocs.push(...data);
     hasMore = data.length === pageSize;
     offset += data.length;
   }
 
-  return allRecords;
+  return allDocs;
+}
+
+async function fetchRecordsByWhere(whereClause) {
+  return fetchDocsByWhere(COLLECTION_RECORDS, whereClause);
 }
 
 async function listOwnedRawRecords(openid) {
@@ -105,6 +283,22 @@ async function listOwnedRawRecords(openid) {
   return Object.keys(recordMap).map((id) => recordMap[id]);
 }
 
+async function listOwnedRawMemos(openid) {
+  const [customOwnedMemos, systemOwnedMemos] = await Promise.all([
+    fetchDocsByWhere(COLLECTION_MEMOS, { openid }),
+    fetchDocsByWhere(COLLECTION_MEMOS, { _openid: openid })
+  ]);
+
+  const memoMap = {};
+  [...customOwnedMemos, ...systemOwnedMemos].forEach((item) => {
+    if (item && item._id) {
+      memoMap[item._id] = item;
+    }
+  });
+
+  return Object.keys(memoMap).map((id) => memoMap[id]);
+}
+
 function sortRecords(records = []) {
   return [...records].sort((left, right) => {
     if (left.date !== right.date) {
@@ -115,8 +309,24 @@ function sortRecords(records = []) {
 }
 
 async function listAllRecords(openid) {
-  await ensureCollection();
+  await ensureCollection(COLLECTION_RECORDS);
   return sortRecords((await listOwnedRawRecords(openid)).map((item) => normalizeOutputRecord(item)));
+}
+
+async function listAllMemos(openid) {
+  await ensureCollection(COLLECTION_MEMOS);
+  const memos = await listOwnedRawMemos(openid);
+  return memos.map((item) => normalizeOutputMemo(item)).sort((a, b) => {
+    if (a.completed !== b.completed) {
+      return a.completed ? 1 : -1;
+    }
+    if (a.remindTime && b.remindTime) {
+      return a.remindTime.localeCompare(b.remindTime);
+    }
+    if (a.remindTime) return -1;
+    if (b.remindTime) return 1;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
 }
 
 function matchesTime(recordDate, currentTime) {
@@ -137,6 +347,11 @@ function matchesTime(recordDate, currentTime) {
 
   if (currentTime === '本月') {
     return year === today.getFullYear() && month === today.getMonth() + 1;
+  }
+
+  if (currentTime.includes('~')) {
+    const [start, end] = currentTime.split('~');
+    return recordDate >= start && recordDate <= end;
   }
 
   return String(recordDate || '').startsWith(currentTime);
@@ -238,7 +453,7 @@ function getSceneStats(records = []) {
 }
 
 async function getRecordDetail(openid, id) {
-  const result = await db.collection(COLLECTION_NAME).doc(id).get().catch(() => ({ data: null }));
+  const result = await db.collection(COLLECTION_RECORDS).doc(id).get().catch(() => ({ data: null }));
 
   if (!result.data || !belongsToUser(result.data, openid)) {
     return null;
@@ -247,7 +462,22 @@ async function getRecordDetail(openid, id) {
   return normalizeOutputRecord(result.data);
 }
 
+async function getMemoDetail(openid, id) {
+  const result = await db.collection(COLLECTION_MEMOS).doc(id).get().catch(() => ({ data: null }));
+
+  if (!result.data || !belongsToUser(result.data, openid)) {
+    return null;
+  }
+
+  return normalizeOutputMemo(result.data);
+}
+
 async function saveRecord(openid, record = {}) {
+  const validationErrors = validateRecordInput(record);
+  if (validationErrors.length > 0) {
+    throw new Error(`数据校验失败：${validationErrors.join('；')}`);
+  }
+
   const timestamp = Date.now();
   const payload = {
     name: String(record.name || '').trim(),
@@ -257,7 +487,7 @@ async function saveRecord(openid, record = {}) {
     remark: String(record.remark || '').trim(),
     type: record.type === 'income' ? 'income' : 'expense',
     needReminder: !!record.needReminder,
-    reminderDate: record.needReminder ? (record.reminderDate || '') : '',
+    reminderDate: record.needReminder ? String(record.reminderDate || '').trim() : '',
     voucher: record.voucher || '',
     updatedAt: timestamp
   };
@@ -269,8 +499,14 @@ async function saveRecord(openid, record = {}) {
       throw new Error('未找到可编辑的记录');
     }
 
-    await db.collection(COLLECTION_NAME).doc(record.id).update({
+    await db.collection(COLLECTION_RECORDS).doc(record.id).update({
       data: payload
+    });
+
+    await logOperation(openid, 'updateRecord', {
+      recordId: record.id,
+      name: payload.name,
+      amount: payload.amount
     });
 
     return await getRecordDetail(openid, record.id) || {
@@ -279,12 +515,18 @@ async function saveRecord(openid, record = {}) {
     };
   }
 
-  const result = await db.collection(COLLECTION_NAME).add({
+  const result = await db.collection(COLLECTION_RECORDS).add({
     data: {
       openid,
       ...payload,
       createdAt: timestamp
     }
+  });
+
+  await logOperation(openid, 'createRecord', {
+    recordId: result._id,
+    name: payload.name,
+    amount: payload.amount
   });
 
   return await getRecordDetail(openid, result._id) || {
@@ -295,10 +537,26 @@ async function saveRecord(openid, record = {}) {
 }
 
 async function saveBatchRecords(openid, records = []) {
+  if (!Array.isArray(records) || records.length === 0) {
+    throw new Error('批量保存数据不能为空');
+  }
+
+  if (records.length > MAX_BATCH_SIZE) {
+    throw new Error(`单次批量保存不能超过${MAX_BATCH_SIZE}条`);
+  }
+
   let successCount = 0;
+  const failedItems = [];
 
   for (let index = 0; index < records.length; index += 1) {
     const item = records[index];
+    const validationErrors = validateRecordInput(item);
+
+    if (validationErrors.length > 0) {
+      failedItems.push({ index, errors: validationErrors });
+      continue;
+    }
+
     const payload = {
       name: String(item.name || '').trim(),
       amount: normalizeAmount(item.amount),
@@ -307,7 +565,7 @@ async function saveBatchRecords(openid, records = []) {
       remark: String(item.remark || '').trim(),
       type: item.type === 'expense' ? 'expense' : 'income',
       needReminder: !!item.needReminder,
-      reminderDate: item.needReminder ? (item.reminderDate || '') : '',
+      reminderDate: item.needReminder ? String(item.reminderDate || '').trim() : '',
       voucher: item.voucher || '',
       openid,
       createdAt: Date.now() + index,
@@ -315,17 +573,25 @@ async function saveBatchRecords(openid, records = []) {
     };
 
     if (!payload.name || payload.amount <= 0) {
+      failedItems.push({ index, errors: ['姓名为空或金额无效'] });
       continue;
     }
 
-    await db.collection(COLLECTION_NAME).add({
+    await db.collection(COLLECTION_RECORDS).add({
       data: payload
     });
     successCount += 1;
   }
 
+  await logOperation(openid, 'saveBatchRecords', {
+    total: records.length,
+    successCount,
+    failedCount: failedItems.length
+  });
+
   return {
-    count: successCount
+    count: successCount,
+    failed: failedItems
   };
 }
 
@@ -333,27 +599,268 @@ async function deleteRecord(openid, id) {
   const existingRecord = await getRecordDetail(openid, id);
 
   if (!existingRecord) {
-    return {
-      id
-    };
+    return { id };
   }
 
-  await db.collection(COLLECTION_NAME).doc(id).remove();
+  await logOperation(openid, 'deleteRecord', {
+    recordId: id,
+    name: existingRecord.name,
+    amount: existingRecord.amount,
+    scene: existingRecord.scene,
+    date: existingRecord.date
+  });
 
-  return {
-    id
-  };
+  await db.collection(COLLECTION_RECORDS).doc(id).remove();
+
+  return { id };
 }
 
 async function clearAllRecords(openid) {
+  const backupResult = await createBackup(openid, 'clearAll');
+
   const ownedRecords = await listOwnedRawRecords(openid);
 
   for (let index = 0; index < ownedRecords.length; index += 1) {
-    await db.collection(COLLECTION_NAME).doc(ownedRecords[index]._id).remove();
+    await db.collection(COLLECTION_RECORDS).doc(ownedRecords[index]._id).remove();
   }
 
+  const ownedMemos = await listOwnedRawMemos(openid);
+  for (let index = 0; index < ownedMemos.length; index += 1) {
+    await db.collection(COLLECTION_MEMOS).doc(ownedMemos[index]._id).remove();
+  }
+
+  await logOperation(openid, 'clearAll', {
+    recordCount: ownedRecords.length,
+    memoCount: ownedMemos.length,
+    backupCreated: backupResult.success !== false,
+    backupRecordCount: backupResult.recordCount || 0,
+    backupMemoCount: backupResult.memoCount || 0
+  });
+
   return {
-    count: ownedRecords.length
+    count: ownedRecords.length,
+    backup: backupResult
+  };
+}
+
+async function saveMemo(openid, memo = {}) {
+  const validationErrors = validateMemoInput(memo);
+  if (validationErrors.length > 0) {
+    throw new Error(`数据校验失败：${validationErrors.join('；')}`);
+  }
+
+  const timestamp = Date.now();
+  const payload = {
+    title: String(memo.title || '').trim(),
+    remindTime: memo.remindTime || '',
+    contactName: String(memo.contactName || '').trim(),
+    contactId: String(memo.contactId || '').trim(),
+    recordId: String(memo.recordId || '').trim(),
+    remark: String(memo.remark || '').trim(),
+    repeat: memo.repeat || 'none',
+    completed: !!memo.completed,
+    updatedAt: timestamp
+  };
+
+  if (memo.id) {
+    const existingMemo = await getMemoDetail(openid, memo.id);
+    if (!existingMemo) {
+      throw new Error('未找到可编辑的备忘');
+    }
+
+    await db.collection(COLLECTION_MEMOS).doc(memo.id).update({
+      data: payload
+    });
+
+    await logOperation(openid, 'updateMemo', {
+      memoId: memo.id,
+      title: payload.title
+    });
+
+    return await getMemoDetail(openid, memo.id) || {
+      id: memo.id,
+      ...payload
+    };
+  }
+
+  const result = await db.collection(COLLECTION_MEMOS).add({
+    data: {
+      openid,
+      ...payload,
+      createdAt: timestamp
+    }
+  });
+
+  await logOperation(openid, 'createMemo', {
+    memoId: result._id,
+    title: payload.title
+  });
+
+  return await getMemoDetail(openid, result._id) || {
+    id: result._id,
+    ...payload,
+    createdAt: timestamp
+  };
+}
+
+async function deleteMemo(openid, id) {
+  const existingMemo = await getMemoDetail(openid, id);
+
+  if (!existingMemo) {
+    return { id };
+  }
+
+  await logOperation(openid, 'deleteMemo', {
+    memoId: id,
+    title: existingMemo.title
+  });
+
+  await db.collection(COLLECTION_MEMOS).doc(id).remove();
+
+  return { id };
+}
+
+async function toggleMemoComplete(openid, id) {
+  const existingMemo = await getMemoDetail(openid, id);
+  if (!existingMemo) {
+    throw new Error('未找到该备忘');
+  }
+
+  const newCompleted = !existingMemo.completed;
+  await db.collection(COLLECTION_MEMOS).doc(id).update({
+    data: {
+      completed: newCompleted,
+      updatedAt: Date.now()
+    }
+  });
+
+  await logOperation(openid, 'toggleMemoComplete', {
+    memoId: id,
+    title: existingMemo.title,
+    completed: newCompleted
+  });
+
+  return await getMemoDetail(openid, id);
+}
+
+async function batchCompleteMemos(openid, ids = []) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return { count: 0 };
+  }
+
+  let count = 0;
+  for (const id of ids) {
+    try {
+      const memo = await getMemoDetail(openid, id);
+      if (memo && !memo.completed) {
+        await db.collection(COLLECTION_MEMOS).doc(id).update({
+          data: { completed: true, updatedAt: Date.now() }
+        });
+        count += 1;
+      }
+    } catch (error) {
+      continue;
+    }
+  }
+
+  await logOperation(openid, 'batchCompleteMemos', { count, total: ids.length });
+
+  return { count };
+}
+
+async function batchDeleteMemos(openid, ids = []) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return { count: 0 };
+  }
+
+  let count = 0;
+  for (const id of ids) {
+    try {
+      const memo = await getMemoDetail(openid, id);
+      if (memo) {
+        await db.collection(COLLECTION_MEMOS).doc(id).remove();
+        count += 1;
+      }
+    } catch (error) {
+      continue;
+    }
+  }
+
+  await logOperation(openid, 'batchDeleteMemos', { count, total: ids.length });
+
+  return { count };
+}
+
+async function getOperationLogs(openid, limit = 50) {
+  await ensureCollection(COLLECTION_LOGS);
+  const logs = await fetchDocsByWhere(COLLECTION_LOGS, { openid });
+  return logs
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+    .slice(0, limit)
+    .map((item) => {
+      const { _id, _openid, ...rest } = item;
+      return rest;
+    });
+}
+
+async function getBackups(openid) {
+  await ensureCollection(COLLECTION_BACKUPS);
+  const backups = await fetchDocsByWhere(COLLECTION_BACKUPS, { openid });
+  return backups
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .map((item) => {
+      const { _id, _openid, records, memos, ...rest } = item;
+      return {
+        id: _id,
+        ...rest
+      };
+    });
+}
+
+async function restoreBackup(openid, backupId) {
+  await ensureCollection(COLLECTION_BACKUPS);
+  const backupDoc = await db.collection(COLLECTION_BACKUPS).doc(backupId).get().catch(() => ({ data: null }));
+
+  if (!backupDoc.data || !belongsToUser(backupDoc.data, openid)) {
+    throw new Error('未找到该备份');
+  }
+
+  const backup = backupDoc.data;
+
+  await createBackup(openid, 'restoreBackup_pre_restore');
+
+  const currentRecords = await listOwnedRawRecords(openid);
+  for (const record of currentRecords) {
+    await db.collection(COLLECTION_RECORDS).doc(record._id).remove();
+  }
+
+  const currentMemos = await listOwnedRawMemos(openid);
+  for (const memo of currentMemos) {
+    await db.collection(COLLECTION_MEMOS).doc(memo._id).remove();
+  }
+
+  const backupRecords = backup.records || [];
+  for (const record of backupRecords) {
+    const { _id, ...rest } = record;
+    await db.collection(COLLECTION_RECORDS).add({ data: rest });
+  }
+
+  const backupMemos = backup.memos || [];
+  for (const memo of backupMemos) {
+    const { _id, ...rest } = memo;
+    await db.collection(COLLECTION_MEMOS).add({ data: rest });
+  }
+
+  await logOperation(openid, 'restoreBackup', {
+    backupId,
+    restoredRecordCount: backupRecords.length,
+    restoredMemoCount: backupMemos.length
+  });
+
+  return {
+    success: true,
+    recordCount: backupRecords.length,
+    memoCount: backupMemos.length
   };
 }
 
@@ -697,7 +1204,7 @@ async function recognizePhotoByVision(fileID) {
     } catch (error) {
       lastError = error;
       const message = String((error && error.message) || error || '');
-      if (message.includes('Model does not exist') || message.includes('"code":20012')) {
+      if (message.includes('Model does not exist') || message.includes('"code":20012))')) {
         continue;
       }
       throw error;
@@ -777,6 +1284,58 @@ exports.main = async (event) => {
           success: true,
           data: await recognizePhotoByVision(event.fileID)
         };
+
+      case 'memoList': {
+        const memos = await listAllMemos(OPENID);
+        return { success: true, data: memos };
+      }
+      case 'memoDetail':
+        return {
+          success: true,
+          data: await getMemoDetail(OPENID, event.id)
+        };
+      case 'memoSave':
+        return {
+          success: true,
+          data: await saveMemo(OPENID, event.memo || {})
+        };
+      case 'memoDelete':
+        return {
+          success: true,
+          data: await deleteMemo(OPENID, event.id)
+        };
+      case 'memoToggleComplete':
+        return {
+          success: true,
+          data: await toggleMemoComplete(OPENID, event.id)
+        };
+      case 'memoBatchComplete':
+        return {
+          success: true,
+          data: await batchCompleteMemos(OPENID, event.ids || [])
+        };
+      case 'memoBatchDelete':
+        return {
+          success: true,
+          data: await batchDeleteMemos(OPENID, event.ids || [])
+        };
+
+      case 'logs':
+        return {
+          success: true,
+          data: await getOperationLogs(OPENID, event.limit || 50)
+        };
+      case 'backups':
+        return {
+          success: true,
+          data: await getBackups(OPENID)
+        };
+      case 'restoreBackup':
+        return {
+          success: true,
+          data: await restoreBackup(OPENID, event.backupId)
+        };
+
       default:
         return {
           success: false,
@@ -784,6 +1343,11 @@ exports.main = async (event) => {
         };
     }
   } catch (error) {
+    await logOperation(OPENID, 'error', {
+      action: event.action,
+      error: error.message || String(error)
+    }).catch(() => {});
+
     return {
       success: false,
       errMsg: error.message || '服务执行失败'

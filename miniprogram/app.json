@@ -5,7 +5,13 @@
     "pages/import/index",
     "pages/list/index",
     "pages/statistics/index",
-    "pages/profile/index"
+    "pages/profile/index",
+    "pages/memo/index",
+    "pages/memo/edit",
+    "pages/reminder/index",
+    "pages/lastyear/index",
+    "pages/luckyday/index",
+    "pages/fortune/index"
   ],
   "window": {
     "backgroundColor": "#F8F9FA",
@@ -22,7 +28,7 @@
   "tabBar": {
     "custom": true,
     "color": "#909399",
-    "selectedColor": "#F56C6C",
+    "selectedColor": "#cca007",
     "backgroundColor": "#FFFFFF",
     "list": [
       {

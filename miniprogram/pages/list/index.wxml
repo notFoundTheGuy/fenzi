@@ -44,6 +44,7 @@
         />
         <text wx:if="{{searchKeyword}}" class="clear-search" bindtap="clearSearch">清空</text>
       </view>
+      <text class="swipe-hint">← 左滑可操作</text>
     </view>
   </view>
 

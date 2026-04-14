@@ -92,6 +92,7 @@ function normalizeAmount(amount) {
 }
 
 function normalizeRecord(record = {}) {
+  const reminderDate = String(record.reminderDate || '').trim();
   return {
     id: record.id || createId(),
     name: String(record.name || '').trim(),
@@ -101,7 +102,7 @@ function normalizeRecord(record = {}) {
     remark: String(record.remark || '').trim(),
     type: record.type === 'income' ? 'income' : 'expense',
     needReminder: !!record.needReminder,
-    reminderDate: record.reminderDate || '',
+    reminderDate: reminderDate,
     voucher: record.voucher || '',
     createdAt: record.createdAt || Date.now(),
     updatedAt: Date.now()
@@ -208,6 +209,11 @@ function matchesTime(recordDate, currentTime) {
 
   if (currentTime === '本月') {
     return year === today.getFullYear() && month === today.getMonth() + 1;
+  }
+
+  if (currentTime.includes('~')) {
+    const [start, end] = currentTime.split('~');
+    return recordDate >= start && recordDate <= end;
   }
 
   return String(recordDate || '').startsWith(currentTime);
@@ -333,18 +339,85 @@ function getSceneStats(time = '本年') {
   }).map(({ totalValue, ...item }) => item);
 }
 
+function filterRecordsFromArray(records, time) {
+  return records.filter((item) => matchesTime(item.date, time));
+}
+
+function getOverviewFromArray(records) {
+  const summary = records.reduce((result, item) => {
+    if (item.type === 'expense') {
+      result.expense += item.amount;
+    } else {
+      result.income += item.amount;
+    }
+    return result;
+  }, { expense: 0, income: 0 });
+
+  const net = summary.income - summary.expense;
+
+  return {
+    expense: formatAmount(summary.expense),
+    income: formatAmount(summary.income),
+    expenseCompact: formatCompactAmount(summary.expense),
+    incomeCompact: formatCompactAmount(summary.income),
+    netAmount: formatAmount(Math.abs(net)),
+    netCompact: formatCompactAmount(Math.abs(net)),
+    net: `${net >= 0 ? '+' : '-'}${formatAmount(Math.abs(net))}`,
+    netValue: net
+  };
+}
+
+function getSceneStatsFromArray(records) {
+  const statMap = {};
+
+  records.forEach((item) => {
+    if (!statMap[item.scene]) {
+      statMap[item.scene] = {
+        scene: item.scene,
+        expense: 0,
+        income: 0
+      };
+    }
+
+    if (item.type === 'expense') {
+      statMap[item.scene].expense += item.amount;
+    } else {
+      statMap[item.scene].income += item.amount;
+    }
+  });
+
+  return Object.keys(statMap).map((scene) => {
+    const current = statMap[scene];
+    const total = current.expense + current.income || 1;
+
+    return {
+      scene,
+      totalValue: current.expense + current.income,
+      expense: formatAmount(current.expense),
+      income: formatAmount(current.income),
+      expenseRatio: Number(((current.expense / total) * 100).toFixed(0)),
+      incomeRatio: Number(((current.income / total) * 100).toFixed(0))
+    };
+  }).sort((left, right) => {
+    return right.totalValue - left.totalValue;
+  }).map(({ totalValue, ...item }) => item);
+}
+
 module.exports = {
   createId,
   clearAllRecords,
   deleteRecord,
   filterRecords,
+  filterRecordsFromArray,
   formatAmount,
   formatDate,
   getOverview,
+  getOverviewFromArray,
   getRecentRecords,
   getRecordById,
   getReminderSummary,
   getSceneStats,
+  getSceneStatsFromArray,
   listRecords,
   saveBatchRecords,
   saveRecord

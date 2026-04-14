@@ -1,6 +1,6 @@
 /**app.wxss**/
 page {
-  background: #F8F9FA;
+  background: linear-gradient(180deg, #ddc3a3 0%, #d0cabe 50%, #eef3f1 100%);
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica,
     Segoe UI, Arial, Roboto, 'PingFang SC', 'miui', 'Hiragino Sans GB', 'Microsoft Yahei',
     sans-serif;
@@ -9,16 +9,26 @@ page {
   box-sizing: border-box;
 }
 
-/* 颜色变量 */
+/* 颜色变量 - 金色主题 */
 page {
   --primary-color: #F56C6C; /* 红色：随礼支出 */
   --success-color: #67C23A; /* 绿色：收礼收入 */
+  --gold-primary: #cca007; /* 主金色 */
+  --gold-light: #e2b850; /* 浅金色 */
+  --gold-pale: #e5cb83; /* 淡金色 */
+  --gold-bg-warm: #FDF8ED; /* 金色背景 */
   --text-main: #333333; /* 主文本 */
   --text-gray: #999999; /* 辅助文本 */
   --bg-color: #F8F9FA; /* 页面背景色 */
-  --card-bg: #FFFFFF; /* 卡片背景色 */
+  --card-bg: rgba(255, 255, 255, 0.95); /* 卡片背景色 - 半透明 */
   --border-color: #F0F0F0; /* 边框色 */
+  --gold-color: #E6C788; /* 浅金色：择吉辅助色 */
   --tabbar-safe-area: calc(82px + env(safe-area-inset-bottom));
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
 }
 
 .container {
@@ -69,13 +79,15 @@ page {
   font-size: 16px;
 }
 
-/* 卡片样式 */
+/* 卡片样式 - 毛玻璃效果 */
 .card {
   background-color: var(--card-bg);
   border-radius: 12px;
   padding: 16px;
-  margin: 12px 16px;
-  /* 移除阴影，使用扁平化设计 */
+  margin: 8px 16px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 2px 12px rgba(204, 160, 7, 0.08);
+  border: 1px solid rgba(204, 160, 7, 0.05);
 }
 
 button {

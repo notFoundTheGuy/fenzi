@@ -1,19 +1,46 @@
 <view class="container">
-  <!-- 时间筛选 -->
   <view class="time-filter">
     <view class="time-tabs">
-      <view class="time-tab {{currentTime === '本年' ? 'active' : ''}}" bindtap="switchTime" data-time="本年">本年</view>
       <view class="time-tab {{currentTime === '本月' ? 'active' : ''}}" bindtap="switchTime" data-time="本月">本月</view>
-      <picker class="time-picker" mode="date" bindchange="onTimeChange">
-        <view class="time-tab custom-tab {{currentTime !== '本年' && currentTime !== '本月' ? 'active' : ''}}">
-          <text class="time-tab-label">{{currentTime !== '本年' && currentTime !== '本月' ? currentTime : '自定义'}}</text>
-          <image class="calendar-icon" src="/images/icons/calendar-gray.svg" mode="aspectFit"></image>
-        </view>
-      </picker>
+      <view class="time-tab {{currentTime === '本年' ? 'active' : ''}}" bindtap="switchTime" data-time="本年">本年</view>
+      <view class="time-tab {{currentTime === '全部' ? 'active' : ''}}" bindtap="switchTime" data-time="全部">全部</view>
+      <view class="time-tab custom-tab {{currentTime !== '本月' && currentTime !== '本年' && currentTime !== '全部' ? 'active' : ''}}" bindtap="openCustomPicker">
+        <text class="time-tab-label">{{currentTime !== '本月' && currentTime !== '本年' && currentTime !== '全部' ? '自定义' : '自定义'}}</text>
+        <image class="calendar-icon" src="/images/icons/calendar-gray.svg" mode="aspectFit"></image>
+      </view>
     </view>
   </view>
 
-  <!-- 核心统计卡片 -->
+  <view class="custom-range-bar" wx:if="{{customRangeDisplay}}">
+    <text class="range-text">{{customRangeDisplay}}</text>
+    <text class="range-clear" bindtap="switchTime" data-time="本年">清除</text>
+  </view>
+
+  <view class="custom-picker-mask" wx:if="{{showCustomPicker}}" bindtap="closeCustomPicker"></view>
+  <view class="custom-picker {{showCustomPicker ? 'custom-picker-show' : ''}}">
+    <view class="picker-header">
+      <text class="picker-title">自定义时间段</text>
+      <text class="picker-close" bindtap="closeCustomPicker">×</text>
+    </view>
+    <view class="picker-body">
+      <view class="picker-row">
+        <text class="picker-label">开始日期</text>
+        <picker mode="date" bindchange="onStartDateChange" value="{{customStartDate}}">
+          <view class="picker-value">{{customStartDate || '选择日期'}}</view>
+        </picker>
+      </view>
+      <view class="picker-row">
+        <text class="picker-label">结束日期</text>
+        <picker mode="date" bindchange="onEndDateChange" value="{{customEndDate}}">
+          <view class="picker-value">{{customEndDate || '选择日期'}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="picker-btn-wrap">
+      <button class="picker-btn" bindtap="applyCustomRange">确定</button>
+    </view>
+  </view>
+
   <view class="stat-card card">
     <view class="stat-main">
       <text class="stat-label">净收支 (结余)</text>
@@ -40,7 +67,6 @@
     </view>
   </view>
 
-  <!-- 场景明细图表 -->
   <view class="chart-section card">
     <view class="section-title">各场景收支对比</view>
     <view class="chart-list">
@@ -63,7 +89,6 @@
     </view>
   </view>
 
-  <!-- 导出报表 -->
   <view class="export-card card" bindtap="exportReport">
     <view class="export-left">
       <view class="export-icon-wrap">

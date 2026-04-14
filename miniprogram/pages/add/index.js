@@ -11,13 +11,14 @@ const {
   showLoading,
   success
 } = require('../../utils/feedback');
+const reminderManager = require('../../utils/reminder-manager');
 
 Page({
   data: {
     from: '',
     recordId: '',
     currentType: 'expense',
-    sceneOptions: ['结婚', '生子', '乔迁', '寿宴', '升学', '生日', '其他'],
+    sceneOptions: ['结婚', '生子', '乔迁', '寿宴', '丧事吊唁', '升学', '生日', '其他'],
     formData: {
       name: '',
       amount: '',
@@ -26,21 +27,43 @@ Page({
       remark: '',
       needReminder: false,
       reminderDate: '',
+      reminderTime: '09:00',
       voucher: ''
-    }
+    },
+    showLuckyLink: true
   },
 
   onLoad(options) {
+    const luckyScenes = ['结婚', '乔迁', '寿宴', '生子办酒', '丧事吊唁'];
+    const sceneMap = { '生子办酒': '生子' };
+    let showLuckyLink = true;
+
+    if (options.scene) {
+      const rawScene = decodeURIComponent(options.scene);
+      const mappedScene = sceneMap[rawScene] || rawScene;
+      const idx = this.data.sceneOptions.indexOf(mappedScene);
+      if (idx > -1) {
+        this.setData({ 'formData.scene': mappedScene });
+        showLuckyLink = luckyScenes.includes(rawScene);
+      }
+    }
+
+    if (options.date) {
+      this.setData({ 'formData.date': decodeURIComponent(options.date) });
+    }
+
     this.setData({
-      from: options.from || ''
+      from: options.from || '',
+      showLuckyLink
     });
+
     this.initializePage(options);
   },
 
   async initializePage(options) {
     const today = formatDate(new Date());
     const nextData = {
-      'formData.date': today
+      'formData.date': this.data.formData.date || today
     };
 
     try {
@@ -51,6 +74,9 @@ Page({
         if (record) {
           nextData.recordId = record.id;
           nextData.currentType = record.type;
+          const reminderDate = record.reminderDate || '';
+          const reminderDatePart = reminderDate.includes(' ') ? reminderDate.split(' ')[0] : reminderDate;
+          const reminderTimePart = reminderDate.includes(' ') ? reminderDate.split(' ')[1] : '09:00';
           nextData.formData = {
             name: record.name,
             amount: String(record.amount),
@@ -58,9 +84,13 @@ Page({
             date: record.date,
             remark: record.remark,
             needReminder: record.needReminder,
-            reminderDate: record.reminderDate,
+            reminderDate: reminderDatePart,
+            reminderTime: reminderTimePart,
             voucher: record.voucher
           };
+
+          const luckyScenes = ['结婚', '乔迁', '寿宴', '生子', '丧事吊唁'];
+          nextData.showLuckyLink = luckyScenes.includes(record.scene);
 
           wx.setNavigationBarTitle({
             title: '编辑记录'
@@ -101,8 +131,11 @@ Page({
   },
 
   onSceneChange(e) {
+    const scene = this.data.sceneOptions[e.detail.value];
+    const luckyScenes = ['结婚', '乔迁', '寿宴', '生子', '丧事吊唁'];
     this.setData({
-      'formData.scene': this.data.sceneOptions[e.detail.value]
+      'formData.scene': scene,
+      showLuckyLink: luckyScenes.includes(scene)
     });
   },
 
@@ -121,6 +154,12 @@ Page({
   onReminderDateChange(e) {
     this.setData({
       'formData.reminderDate': e.detail.value
+    });
+  },
+
+  onReminderTimeChange(e) {
+    this.setData({
+      'formData.reminderTime': e.detail.value
     });
   },
 
@@ -143,6 +182,12 @@ Page({
     });
   },
 
+  goToLuckyday() {
+    wx.navigateTo({
+      url: `/pages/luckyday/index?scene=${encodeURIComponent(this.data.formData.scene)}`
+    });
+  },
+
   cancel() {
     wx.navigateBack({
       fail: () => {
@@ -155,6 +200,9 @@ Page({
 
   async save() {
     const { formData, currentType, recordId } = this.data;
+    const reminderDateFull = formData.needReminder && formData.reminderDate
+      ? `${formData.reminderDate} ${formData.reminderTime || '09:00'}`
+      : '';
     const payload = {
       id: recordId,
       type: currentType,
@@ -164,7 +212,7 @@ Page({
       date: formData.date,
       remark: formData.remark,
       needReminder: formData.needReminder,
-      reminderDate: formData.needReminder ? formData.reminderDate : '',
+      reminderDate: formData.needReminder ? reminderDateFull : '',
       voucher: formData.voucher
     };
 
@@ -189,6 +237,14 @@ Page({
     hideLoading();
 
     success(recordId ? '修改成功' : '保存成功');
+
+    if (payload.needReminder) {
+      reminderManager.requestSubscribeMessage().then(subscribed => {
+        if (subscribed) {
+          reminderManager.sendSubscribeMessage('gift', payload);
+        }
+      });
+    }
 
     setTimeout(() => {
       if (this.data.from === 'list') {
