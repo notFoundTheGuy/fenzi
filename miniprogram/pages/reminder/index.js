@@ -115,7 +115,7 @@ Page({
     wx.navigateTo({ url: '/pages/memo/edit' });
   },
 
-  dismissGiftReminder(e) {
+  async dismissGiftReminder(e) {
     const id = e.currentTarget.dataset.id;
     wx.showModal({
       title: '关闭提醒',
@@ -125,10 +125,21 @@ Page({
       success: async (res) => {
         if (!res.confirm) return;
         try {
-          await recordService.saveRecord({ id, needReminder: false, reminderDate: '' });
+          // 先从云端获取完整记录
+          const { getRecordDetail } = require('../../utils/record-service');
+          const record = await getRecordDetail(id);
+          
+          // 更新 needReminder 和 reminderDate
+          await recordService.saveRecord({
+            ...record,
+            needReminder: false,
+            reminderDate: ''
+          });
+          
           wx.showToast({ title: '已关闭提醒', icon: 'success' });
           this.refreshData();
         } catch (err) {
+          console.error('关闭提醒失败:', err);
           wx.showToast({ title: '操作失败', icon: 'none' });
         }
       }

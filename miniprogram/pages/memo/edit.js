@@ -1,5 +1,6 @@
 const recordService = require('../../utils/record-service');
 const recordStore = require('../../utils/record-store');
+const { getRecordList } = require('../../utils/record-service');
 const vipUtil = require('../../utils/vip-util');
 const reminderManager = require('../../utils/reminder-manager');
 const { hideLoading, info, showLoading, success } = require('../../utils/feedback');
@@ -80,27 +81,50 @@ Page({
     }
   },
 
-  loadContacts() {
-    const records = recordStore.listRecords();
-    const contactMap = {};
-    records.forEach(r => {
-      if (r.name && !contactMap[r.name]) {
-        contactMap[r.name] = { name: r.name, id: r.id };
-      }
-    });
-    this.setData({
-      contactOptions: Object.values(contactMap).slice(0, 50)
-    });
+  async loadContacts() {
+    try {
+      const records = await getRecordList();
+      const contactMap = {};
+      records.forEach(r => {
+        if (r.name && !contactMap[r.name]) {
+          contactMap[r.name] = { name: r.name, id: r.id };
+        }
+      });
+      this.setData({
+        contactOptions: Object.values(contactMap).slice(0, 50)
+      });
+    } catch (e) {
+      const records = recordStore.listRecords();
+      const contactMap = {};
+      records.forEach(r => {
+        if (r.name && !contactMap[r.name]) {
+          contactMap[r.name] = { name: r.name, id: r.id };
+        }
+      });
+      this.setData({
+        contactOptions: Object.values(contactMap).slice(0, 50)
+      });
+    }
   },
 
-  loadRecords() {
-    const records = recordStore.listRecords();
-    this.setData({
-      recordOptions: records.slice(0, 30).map(r => ({
-        id: r.id,
-        label: `${r.name} - ${r.scene} ¥${r.amount}`
-      }))
-    });
+  async loadRecords() {
+    try {
+      const records = await getRecordList();
+      this.setData({
+        recordOptions: records.slice(0, 30).map(r => ({
+          id: r.id,
+          label: `${r.name} - ${r.scene} ¥${r.amount}`
+        }))
+      });
+    } catch (e) {
+      const records = recordStore.listRecords();
+      this.setData({
+        recordOptions: records.slice(0, 30).map(r => ({
+          id: r.id,
+          label: `${r.name} - ${r.scene} ¥${r.amount}`
+        }))
+      });
+    }
   },
 
   formatDateTime(date) {
@@ -173,15 +197,24 @@ Page({
   },
 
   async save() {
+    if (this._saving) return;
+    this._saving = true;
+
     const { formData, memoId } = this.data;
     if (!formData.title.trim()) {
       info('请填写备忘标题');
+      this._saving = false;
       return;
     }
     if (!formData.remindTime) {
       info('请选择提醒时间');
+      this._saving = false;
       return;
     }
+
+    if (formData.remindTime) {
+        await reminderManager.requestSubscribeMessage('memo', formData);
+      }
 
     try {
       showLoading('保存中...');
@@ -198,14 +231,6 @@ Page({
       hideLoading();
       success(memoId ? '修改成功' : '保存成功');
 
-      if (formData.remindTime) {
-        reminderManager.requestSubscribeMessage().then(subscribed => {
-          if (subscribed) {
-            reminderManager.sendSubscribeMessage('memo', formData);
-          }
-        });
-      }
-
       setTimeout(() => {
         wx.navigateBack({
           fail: () => wx.switchTab({ url: '/pages/index/index' })
@@ -213,6 +238,7 @@ Page({
       }, 1200);
     } catch (error) {
       hideLoading();
+      this._saving = false;
       const message = String((error && error.message) || '');
       if (message.includes('数据校验失败')) {
         info(message);

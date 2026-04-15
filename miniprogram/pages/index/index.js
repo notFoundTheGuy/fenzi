@@ -1,6 +1,7 @@
 const {
   getDashboardData,
-  getRecordList
+  getRecordList,
+  getMemoList
 } = require('../../utils/record-service');
 const {
   hideLoading,
@@ -35,7 +36,7 @@ Page({
     memoPendingCount: 0
   },
 
-  onShow() {
+  async onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({
         selected: 0
@@ -43,7 +44,7 @@ Page({
     }
 
     this.refreshPageData();
-    reminderManager.checkAndShowReminders();
+    await reminderManager.checkAndShowReminders(true);
     reminderManager.startReminderTimer();
   },
 
@@ -56,7 +57,15 @@ Page({
       showLoading('加载中...');
       const data = await getDashboardData();
       const lastYearRecords = await this.getLastYearRecords();
-      const memoPendingCount = memoStore.getPendingMemoCount();
+      
+      // 从云端获取待完成备忘数量
+      let memoPendingCount = 0;
+      try {
+        const allMemos = await getMemoList('待完成');
+        memoPendingCount = (allMemos || []).filter(m => !m.completed).length;
+      } catch (e) {
+        memoPendingCount = memoStore.getPendingMemoCount();
+      }
 
       this.setData({
         ...data,
@@ -65,7 +74,7 @@ Page({
         memoPendingCount
       });
     } catch (error) {
-      info('首页数据加载失败');
+      info('加载失败，请稍后重试');
     } finally {
       hideLoading();
     }

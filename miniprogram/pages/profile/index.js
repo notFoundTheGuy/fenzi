@@ -1,5 +1,6 @@
 const {
-  clearAllData
+  clearAllData,
+  getRecordList
 } = require('../../utils/record-service');
 const {
   hideLoading,
@@ -84,15 +85,24 @@ Page({
     });
   },
 
-  updateVipStatus() {
-    const status = vipUtil.getVipStatus();
-    const records = recordStore.listRecords();
-    const contactNames = new Set(records.map(r => r.name).filter(Boolean));
-    this.setData({
-      isVip: status.isVip,
-      vipType: status.type,
-      contactCount: contactNames.size
-    });
+  async updateVipStatus() {
+    try {
+      const records = await getRecordList();
+      const contactNames = new Set(records.map(r => r.name).filter(Boolean));
+      this.setData({
+        isVip: status.isVip,
+        vipType: status.type,
+        contactCount: contactNames.size
+      });
+    } catch (e) {
+      const records = recordStore.listRecords();
+      const contactNames = new Set(records.map(r => r.name).filter(Boolean));
+      this.setData({
+        isVip: status.isVip,
+        vipType: status.type,
+        contactCount: contactNames.size
+      });
+    }
   },
 
   persistUserInfo(patch) {

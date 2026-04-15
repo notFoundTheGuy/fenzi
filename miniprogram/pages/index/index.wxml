@@ -1,4 +1,5 @@
 <view class="container">
+  
   <view class="quick-add-card card" bindtap="goToAdd">
     <view class="quick-add-btn">
       <text class="plus-icon">+</text>

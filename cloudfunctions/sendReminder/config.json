@@ -1,9 +1,9 @@
 {
   "triggers": [
     {
-      "name": "reminderTimer",
+      "name": "reminderChecker",
       "type": "timer",
-      "config": "0 0 9 * * * *"
+      "config": "0 */1 * * * * *"
     }
   ]
 }

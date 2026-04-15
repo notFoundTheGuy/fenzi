@@ -199,6 +199,9 @@ Page({
   },
 
   async save() {
+    if (this._saving) return;
+    this._saving = true;
+
     const { formData, currentType, recordId } = this.data;
     const reminderDateFull = formData.needReminder && formData.reminderDate
       ? `${formData.reminderDate} ${formData.reminderTime || '09:00'}`
@@ -218,12 +221,18 @@ Page({
 
     if (!payload.name || !payload.amount) {
       info('请填写姓名和金额');
+      this._saving = false;
       return;
     }
 
     if (payload.needReminder && !payload.reminderDate) {
       info('请选择提醒日期');
+      this._saving = false;
       return;
+    }
+
+    if (payload.needReminder) {
+      await reminderManager.requestSubscribeMessage('gift', payload);
     }
 
     try {
@@ -232,19 +241,12 @@ Page({
     } catch (error) {
       info('保存失败，请稍后重试');
       hideLoading();
+      this._saving = false;
       return;
     }
     hideLoading();
 
     success(recordId ? '修改成功' : '保存成功');
-
-    if (payload.needReminder) {
-      reminderManager.requestSubscribeMessage().then(subscribed => {
-        if (subscribed) {
-          reminderManager.sendSubscribeMessage('gift', payload);
-        }
-      });
-    }
 
     setTimeout(() => {
       if (this.data.from === 'list') {
