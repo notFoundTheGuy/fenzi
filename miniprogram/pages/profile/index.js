@@ -88,6 +88,7 @@ Page({
   updateVipStatus() {
     const records = recordStore.listRecords();
     const contactNames = new Set(records.map(r => r.name).filter(Boolean));
+    const status = vipUtil.getVipStatus();
     this.setData({
       isVip: status.isVip,
       vipType: status.type,

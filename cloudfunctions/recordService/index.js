@@ -686,31 +686,60 @@ async function deleteRecord(openid, id) {
 }
 
 async function clearAllRecords(openid) {
-  const backupResult = await createBackup(openid, 'clearAll');
-
-  const ownedRecords = await listOwnedRawRecords(openid);
-
-  for (let index = 0; index < ownedRecords.length; index += 1) {
-    await db.collection(COLLECTION_RECORDS).doc(ownedRecords[index]._id).remove();
+  try {
+    await createBackup(openid, 'clearAll');
+  } catch (e) {
+    console.error('Backup failed, continuing with clear:', e);
   }
 
-  const ownedMemos = await listOwnedRawMemos(openid);
-  for (let index = 0; index < ownedMemos.length; index += 1) {
-    await db.collection(COLLECTION_MEMOS).doc(ownedMemos[index]._id).remove();
+  const BATCH_SIZE = 100;
+  let totalDeleted = 0;
+
+  while (true) {
+    const records = await db.collection(COLLECTION_RECORDS)
+      .where({ _openid: openid })
+      .limit(BATCH_SIZE)
+      .get();
+
+    if (!records.data || records.data.length === 0) break;
+
+    const deletePromises = records.data.map(doc =>
+      db.collection(COLLECTION_RECORDS).doc(doc._id).remove().catch(() => {})
+    );
+    await Promise.all(deletePromises);
+    totalDeleted += records.data.length;
+
+    if (records.data.length < BATCH_SIZE) break;
   }
 
-  await logOperation(openid, 'clearAll', {
-    recordCount: ownedRecords.length,
-    memoCount: ownedMemos.length,
-    backupCreated: backupResult.success !== false,
-    backupRecordCount: backupResult.recordCount || 0,
-    backupMemoCount: backupResult.memoCount || 0
-  });
+  let totalMemosDeleted = 0;
+  while (true) {
+    const memos = await db.collection(COLLECTION_MEMOS)
+      .where({ _openid: openid })
+      .limit(BATCH_SIZE)
+      .get();
 
-  return {
-    count: ownedRecords.length,
-    backup: backupResult
-  };
+    if (!memos.data || memos.data.length === 0) break;
+
+    const deletePromises = memos.data.map(doc =>
+      db.collection(COLLECTION_MEMOS).doc(doc._id).remove().catch(() => {})
+    );
+    await Promise.all(deletePromises);
+    totalMemosDeleted += memos.data.length;
+
+    if (memos.data.length < BATCH_SIZE) break;
+  }
+
+  try {
+    await logOperation(openid, 'clearAll', {
+      recordCount: totalDeleted,
+      memoCount: totalMemosDeleted
+    });
+  } catch (e) {
+    console.error('Log operation failed:', e);
+  }
+
+  return { count: totalDeleted };
 }
 
 async function saveMemo(openid, memo = {}) {

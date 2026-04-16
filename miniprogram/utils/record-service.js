@@ -272,7 +272,7 @@ async function getStatistics(time = '本年') {
     try {
       if (time.includes('~')) {
         const records = await callRecordFunction('list', { filters: { time: '全部' } });
-        const normalizedRecords = (records || []).map((item) => normalizeRecord(item)).filter(Boolean);
+        const normalizedRecords = (records && records.data || records || []).map((item) => normalizeRecord(item)).filter(Boolean);
         const localStore = require('./record-store');
         const filteredRecords = localStore.filterRecordsFromArray(normalizedRecords, time);
         return {
@@ -280,7 +280,8 @@ async function getStatistics(time = '本年') {
           sceneStats: localStore.getSceneStatsFromArray(filteredRecords)
         };
       }
-      return await callRecordFunction('stats', { time });
+      const result = await callRecordFunction('stats', { time });
+      return result.data || { overview: {}, sceneStats: [] };
     } catch (error) {
       logCloudFallback('stats', error);
     }
