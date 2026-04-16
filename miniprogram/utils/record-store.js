@@ -220,7 +220,7 @@ function matchesTime(recordDate, currentTime) {
 }
 
 function filterRecords(filters = {}) {
-  const { type = '全部', scene = '全部', time = '全部' } = filters;
+  const { type = '全部', scene = '全部', time = '全部', keyword = '', dates = [] } = filters;
   const records = getStoredRecords();
 
   return records.filter((item) => {
@@ -230,8 +230,28 @@ function filterRecords(filters = {}) {
         ? item.type === 'expense'
         : item.type === 'income';
     const matchesScene = scene === '全部' ? true : item.scene === scene;
+    const matchesTimeFilter = matchesTime(item.date, time);
 
-    return matchesType && matchesScene && matchesTime(item.date, time);
+    if (dates && dates.length > 0) {
+      if (!dates.includes(item.date)) return false;
+    }
+
+    if (keyword) {
+      const kw = keyword.toLowerCase();
+      const keywordFields = [
+        item.name,
+        item.scene,
+        item.remark,
+        item.date,
+        item.type === 'expense' ? '随礼' : '收礼',
+        String(item.amount || '')
+      ];
+      const matchesKeyword = keywordFields.some((field) =>
+        String(field || '').toLowerCase().includes(kw));
+      if (!matchesKeyword) return false;
+    }
+
+    return matchesType && matchesScene && matchesTimeFilter;
   });
 }
 

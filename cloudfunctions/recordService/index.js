@@ -24,11 +24,26 @@ const MAX_BATCH_SIZE = 100;
 const MAX_BACKUP_AGE_DAYS = 30;
 const MAX_BACKUPS_PER_USER = 5;
 
-function formatDate(date) {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
+function getBeijingDate() {
+  const utc = new Date();
+  const beijing = new Date(utc.getTime() + 8 * 60 * 60 * 1000);
+  const year = beijing.getUTCFullYear();
+  const month = `${beijing.getUTCMonth() + 1}`.padStart(2, '0');
+  const day = `${beijing.getUTCDate()}`.padStart(2, '0');
   return `${year}-${month}-${day}`;
+}
+
+function formatDate(date) {
+  return getBeijingDate();
+}
+
+function getBeijingYearMonth() {
+  const utc = new Date();
+  const beijing = new Date(utc.getTime() + 8 * 60 * 60 * 1000);
+  return {
+    year: beijing.getUTCFullYear(),
+    month: beijing.getUTCMonth() + 1
+  };
 }
 
 function formatAmount(value) {
@@ -313,6 +328,42 @@ async function listAllRecords(openid) {
   return sortRecords((await listOwnedRawRecords(openid)).map((item) => normalizeOutputRecord(item)));
 }
 
+async function listRecordsPaged(openid, options = {}) {
+  console.log('listRecordsPaged called with openid:', openid, 'options:', options);
+  
+  await ensureCollection(COLLECTION_RECORDS);
+  
+  const {
+    offset = 0,
+    limit = 100,
+    filters = {}
+  } = options;
+  
+  console.log('Fetching records for openid:', openid);
+  const allRecords = await listOwnedRawRecords(openid);
+  console.log('Fetched', allRecords.length, 'raw records');
+  
+  let filteredRecords = allRecords.map((item) => normalizeOutputRecord(item));
+  console.log('Normalized to', filteredRecords.length, 'records');
+  
+  if (filters && Object.keys(filters).length > 0) {
+    console.log('Applying filters:', filters);
+    filteredRecords = filterRecords(filteredRecords, filters);
+    console.log('After filtering:', filteredRecords.length, 'records');
+  }
+  
+  const total = filteredRecords.length;
+  const pagedRecords = filteredRecords.slice(offset, offset + limit);
+  
+  console.log('Returning page:', { offset, limit, total, returned: pagedRecords.length });
+  
+  return {
+    data: sortRecords(pagedRecords),
+    total,
+    hasMore: offset + limit < total
+  };
+}
+
 async function listAllMemos(openid) {
   await ensureCollection(COLLECTION_MEMOS);
   const memos = await listOwnedRawMemos(openid);
@@ -334,7 +385,7 @@ function matchesTime(recordDate, currentTime) {
     return true;
   }
 
-  const today = new Date();
+  const beijing = getBeijingYearMonth();
   const [year, month] = String(recordDate || '').split('-').map((item) => Number(item));
 
   if (!year || !month) {
@@ -342,11 +393,11 @@ function matchesTime(recordDate, currentTime) {
   }
 
   if (currentTime === '本年') {
-    return year === today.getFullYear();
+    return year === beijing.year;
   }
 
   if (currentTime === '本月') {
-    return year === today.getFullYear() && month === today.getMonth() + 1;
+    return year === beijing.year && month === beijing.month;
   }
 
   if (currentTime.includes('~')) {
@@ -358,7 +409,7 @@ function matchesTime(recordDate, currentTime) {
 }
 
 function filterRecords(records = [], filters = {}) {
-  const { type = '全部', scene = '全部', time = '全部' } = filters;
+  const { type = '全部', scene = '全部', time = '全部', dates = [], keyword = '' } = filters;
 
   return records.filter((item) => {
     const matchesType = type === '全部'
@@ -367,8 +418,27 @@ function filterRecords(records = [], filters = {}) {
         ? item.type === 'expense'
         : item.type === 'income';
     const matchesScene = scene === '全部' ? true : item.scene === scene;
+    const matchesTimeFilter = matchesTime(item.date, time);
+    
+    if (dates && dates.length > 0) {
+      if (!dates.includes(item.date)) return false;
+    }
 
-    return matchesType && matchesScene && matchesTime(item.date, time);
+    if (keyword) {
+      const kw = keyword.toLowerCase();
+      const keywordFields = [
+        item.name,
+        item.scene,
+        item.remark,
+        item.date,
+        item.type === 'expense' ? '随礼' : '收礼',
+        String(item.amount || '')
+      ];
+      const matchesKeyword = keywordFields.some((field) => String(field || '').toLowerCase().includes(kw));
+      if (!matchesKeyword) return false;
+    }
+
+    return matchesType && matchesScene && matchesTimeFilter;
   });
 }
 
@@ -1220,21 +1290,24 @@ exports.main = async (event) => {
   try {
     switch (event.action) {
       case 'dashboard': {
-        const records = await listAllRecords(OPENID);
+        const allRecords = await listAllRecords(OPENID);
         return {
           success: true,
           data: {
-            overview: getOverview(filterRecords(records, { time: '本月' })),
-            reminders: getReminderSummary(records),
-            recentRecords: getRecentRecords(records, 3)
+            overview: getOverview(filterRecords(allRecords, { time: '本月' })),
+            reminders: getReminderSummary(allRecords),
+            recentRecords: getRecentRecords(allRecords, 3)
           }
         };
       }
       case 'list': {
-        const records = await listAllRecords(OPENID);
+        const { offset = 0, limit = 100, filters = {} } = event;
+        const result = await listRecordsPaged(OPENID, { offset, limit, filters });
         return {
           success: true,
-          data: filterRecords(records, event.filters || {})
+          data: result.data,
+          total: result.total,
+          hasMore: result.hasMore
         };
       }
       case 'detail':
@@ -1263,8 +1336,8 @@ exports.main = async (event) => {
           data: await clearAllRecords(OPENID)
         };
       case 'stats': {
-        const records = await listAllRecords(OPENID);
-        const filteredRecords = filterRecords(records, { time: event.time || '本年' });
+        const allRecords = await listAllRecords(OPENID);
+        const filteredRecords = filterRecords(allRecords, { time: event.time || '本年' });
 
         return {
           success: true,

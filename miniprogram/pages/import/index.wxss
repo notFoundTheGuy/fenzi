@@ -319,6 +319,35 @@ page {
   font-weight: 500;
 }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 10px 0;
+}
+
+.page-btn {
+  padding: 6px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 249, 232, 0.9), rgba(255, 240, 240, 0.7));
+  border: 1px solid rgba(204, 160, 7, 0.3);
+  color: #cca007;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.page-btn-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.page-info {
+  font-size: 13px;
+  color: #4E5969;
+}
+
 .setting-item {
   display: flex;
   align-items: center;

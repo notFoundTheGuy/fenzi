@@ -81,50 +81,27 @@ Page({
     }
   },
 
-  async loadContacts() {
-    try {
-      const records = await getRecordList();
-      const contactMap = {};
-      records.forEach(r => {
-        if (r.name && !contactMap[r.name]) {
-          contactMap[r.name] = { name: r.name, id: r.id };
-        }
-      });
-      this.setData({
-        contactOptions: Object.values(contactMap).slice(0, 50)
-      });
-    } catch (e) {
-      const records = recordStore.listRecords();
-      const contactMap = {};
-      records.forEach(r => {
-        if (r.name && !contactMap[r.name]) {
-          contactMap[r.name] = { name: r.name, id: r.id };
-        }
-      });
-      this.setData({
-        contactOptions: Object.values(contactMap).slice(0, 50)
-      });
-    }
+  loadContacts() {
+    const records = recordStore.listRecords();
+    const contactMap = {};
+    records.forEach(r => {
+      if (r.name && !contactMap[r.name]) {
+        contactMap[r.name] = { name: r.name, id: r.id };
+      }
+    });
+    this.setData({
+      contactOptions: Object.values(contactMap).slice(0, 50)
+    });
   },
 
-  async loadRecords() {
-    try {
-      const records = await getRecordList();
-      this.setData({
-        recordOptions: records.slice(0, 30).map(r => ({
-          id: r.id,
-          label: `${r.name} - ${r.scene} ¥${r.amount}`
-        }))
-      });
-    } catch (e) {
-      const records = recordStore.listRecords();
-      this.setData({
-        recordOptions: records.slice(0, 30).map(r => ({
-          id: r.id,
-          label: `${r.name} - ${r.scene} ¥${r.amount}`
-        }))
-      });
-    }
+  loadRecords() {
+    const records = recordStore.listRecords();
+    this.setData({
+      recordOptions: records.slice(0, 30).map(r => ({
+        id: r.id,
+        label: `${r.name} - ${r.scene} ¥${r.amount}`
+      }))
+    });
   },
 
   formatDateTime(date) {

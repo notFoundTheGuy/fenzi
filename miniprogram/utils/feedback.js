@@ -2,12 +2,10 @@ let loadingCounter = 0;
 
 function showLoading(title = '加载中...') {
   loadingCounter += 1;
-  if (loadingCounter === 1) {
-    wx.showLoading({
-      title,
-      mask: true
-    });
-  }
+  wx.showLoading({
+    title,
+    mask: true
+  });
 }
 
 function hideLoading() {

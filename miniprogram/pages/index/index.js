@@ -1,7 +1,8 @@
 const {
   getDashboardData,
   getRecordList,
-  getMemoList
+  getMemoList,
+  resetCloudMode
 } = require('../../utils/record-service');
 const {
   hideLoading,
@@ -43,6 +44,7 @@ Page({
       });
     }
 
+    resetCloudMode();
     this.refreshPageData();
     await reminderManager.checkAndShowReminders(true);
     reminderManager.startReminderTimer();
@@ -55,10 +57,9 @@ Page({
   async refreshPageData() {
     try {
       showLoading('加载中...');
+
       const data = await getDashboardData();
-      const lastYearRecords = await this.getLastYearRecords();
-      
-      // 从云端获取待完成备忘数量
+
       let memoPendingCount = 0;
       try {
         const allMemos = await getMemoList('待完成');
@@ -69,49 +70,50 @@ Page({
 
       this.setData({
         ...data,
-        lastYearRecords,
-        lastYearVisible: lastYearRecords.length > 0,
         memoPendingCount
       });
-    } catch (error) {
-      info('加载失败，请稍后重试');
-    } finally {
+
       hideLoading();
+
+      this.loadLastYearRecordsAsync();
+    } catch (error) {
+      console.error('refreshPageData error:', error);
+      hideLoading();
+      info('加载失败，请稍后重试');
     }
   },
 
-  async getLastYearRecords() {
-    const now = new Date();
-    const currentMonth = now.getMonth() + 1;
-    const currentDay = now.getDate();
-    const currentYear = now.getFullYear();
-
-    let allRecords;
+  async loadLastYearRecordsAsync() {
     try {
-      allRecords = await getRecordList();
+      const now = new Date();
+      const currentMonth = now.getMonth() + 1;
+      const currentDay = now.getDate();
+      const currentYear = now.getFullYear();
+
+      const dates = [];
+      for (let i = 1; i <= 3; i++) {
+        const year = currentYear - i;
+        const monthStr = String(currentMonth).padStart(2, '0');
+        const dayStr = String(currentDay).padStart(2, '0');
+        dates.push(`${year}-${monthStr}-${dayStr}`);
+      }
+
+      const records = await getRecordList({ dates }, { fetchAll: false, limit: 10 });
+      const data = records.data || [];
+
+      const lastYearRecords = data.filter(r => r.date).slice(0, 3).map(r => ({
+        ...r,
+        amount: formatAmount(r.amount),
+        yearsAgo: currentYear - parseInt(r.date.split('-')[0])
+      }));
+
+      this.setData({
+        lastYearRecords,
+        lastYearVisible: lastYearRecords.length > 0
+      });
     } catch (e) {
-      allRecords = recordStore.listRecords();
+      console.error('Load last year records failed:', e);
     }
-
-    if (!Array.isArray(allRecords)) {
-      allRecords = recordStore.listRecords();
-    }
-
-    return allRecords.filter(r => {
-      if (!r.date) return false;
-      const parts = r.date.split('-');
-      if (parts.length !== 3) return false;
-      const year = parseInt(parts[0]);
-      const month = parseInt(parts[1]);
-      const day = parseInt(parts[2]);
-      if (month !== currentMonth || day !== currentDay) return false;
-      const yearsAgo = currentYear - year;
-      return yearsAgo >= 1 && yearsAgo <= 3;
-    }).slice(0, 3).map(r => ({
-      ...r,
-      amount: formatAmount(r.amount),
-      yearsAgo: currentYear - parseInt(r.date.split('-')[0])
-    }));
   },
 
   dismissLastYear() {

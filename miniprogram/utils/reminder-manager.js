@@ -90,20 +90,8 @@ function isDue(remindTimeStr, nowStr) {
 async function getDueReminders() {
   const nowStr = getNowStr();
 
-  let allMemos = [];
-  let allRecords = [];
-  
-  try {
-    allMemos = await getMemoList('待完成');
-  } catch (e) {
-    allMemos = memoStore.getStoredMemos();
-  }
-  
-  try {
-    allRecords = await getRecordList();
-  } catch (e) {
-    allRecords = recordStore.listRecords();
-  }
+  const allMemos = memoStore.getStoredMemos();
+  const allRecords = recordStore.listRecords();
 
   const dueMemos = allMemos.filter(m => {
     if (m.completed || !m.remindTime) return false;

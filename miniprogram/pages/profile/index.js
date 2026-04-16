@@ -85,24 +85,14 @@ Page({
     });
   },
 
-  async updateVipStatus() {
-    try {
-      const records = await getRecordList();
-      const contactNames = new Set(records.map(r => r.name).filter(Boolean));
-      this.setData({
-        isVip: status.isVip,
-        vipType: status.type,
-        contactCount: contactNames.size
-      });
-    } catch (e) {
-      const records = recordStore.listRecords();
-      const contactNames = new Set(records.map(r => r.name).filter(Boolean));
-      this.setData({
-        isVip: status.isVip,
-        vipType: status.type,
-        contactCount: contactNames.size
-      });
-    }
+  updateVipStatus() {
+    const records = recordStore.listRecords();
+    const contactNames = new Set(records.map(r => r.name).filter(Boolean));
+    this.setData({
+      isVip: status.isVip,
+      vipType: status.type,
+      contactCount: contactNames.size
+    });
   },
 
   persistUserInfo(patch) {

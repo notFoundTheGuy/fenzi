@@ -1,4 +1,4 @@
-<view class="container">
+<view class="page-bg">
   <view class="top-sticky">
     <view class="filter-bar">
       <view class="filter-cell">
@@ -34,74 +34,136 @@
 
     <view class="search-wrap">
       <view class="search-box">
-        <text class="search-icon">🔍</text>
         <input
           class="search-input"
           value="{{searchKeyword}}"
-          placeholder="搜索姓名/场景/备注/金额"
+          placeholder="搜索姓名/场景/备注"
           confirm-type="search"
           bindinput="onSearchInput"
+          bindconfirm="triggerSearch"
         />
-        <text wx:if="{{searchKeyword}}" class="clear-search" bindtap="clearSearch">清空</text>
+        <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="clearSearch">✕</text>
+        <view class="search-icon-btn" bindtap="triggerSearch">
+          <text class="icon-search">⌕</text>
+        </view>
       </view>
-      <text class="swipe-hint">← 左滑可操作</text>
+      <view class="search-right" wx:if="{{!batchMode}}">
+        <text class="search-action-btn" bindtap="enterBatchMode">多选</text>
+        <text class="search-action-btn search-action-primary" bindtap="exportToExcel">导出</text>
+      </view>
+    </view>
+
+    <view wx:if="{{batchMode}}" class="batch-bar">
+      <text class="batch-cancel" bindtap="exitBatchMode">取消</text>
+      <text class="batch-info">已选 {{selectedCount}} 项</text>
+      <text class="batch-select-all" bindtap="selectAllOnPage">全选</text>
+      <text class="batch-delete-btn" bindtap="batchDeleteSelected">删除({{selectedCount}})</text>
+    </view>
+
+    <view wx:if="{{totalCount > 0}}" class="result-summary">
+      <text class="summary-text">共 {{totalCount}} 条</text>
+      <view class="summary-right">
+        <text wx:if="{{totalCount > 10 && totalPages > 1}}" class="summary-page">{{currentPage + 1}}/{{totalPages}}页</text>
+        <text wx:if="{{totalCount > 10}}" class="page-size-btn" bindtap="togglePageSizePicker">{{pageSize}}条/页</text>
+      </view>
     </view>
   </view>
 
-  <!-- 记录列表 -->
-  <scroll-view class="list-container" scroll-y>
-    <block wx:if="{{records.length > 0}}">
-      <view class="record-item" wx:for="{{records}}" wx:key="id">
+  <view class="list-container {{batchMode ? 'batch-mode-active' : ''}}">
+    <block wx:if="{{displayRecords.length > 0}}">
+      <view class="record-item" wx:for="{{displayRecords}}" wx:key="id">
         <view class="record-item-inner">
-          <view class="action-btns">
-            <view class="btn edit-btn" catchtap="editRecord" data-id="{{item.id}}">编辑</view>
-            <view class="btn delete-btn" catchtap="deleteRecord" data-id="{{item.id}}">删除</view>
-          </view>
-          <view
-            class="record-card card swipe-card"
-            style="transform: translateX({{item.offsetX}}px);"
-            bindtap="goToDetail"
-            data-id="{{item.id}}"
-            data-index="{{index}}"
-            bindtouchstart="onItemTouchStart"
-            bindtouchmove="onItemTouchMove"
-            bindtouchend="onItemTouchEnd"
-            bindtouchcancel="onItemTouchEnd"
-          >
-            <view class="record-main">
-              <view class="record-left">
-                <view class="record-icon-wrap {{item.type === 'expense' ? 'expense-bg' : 'income-bg'}}">
-                  <image class="record-icon" src="{{item.type === 'expense' ? '/images/icons/gift-red.svg' : '/images/icons/hand-coin-green.svg'}}" mode="aspectFit"></image>
-                </view>
-                <view class="record-info">
-                  <view class="record-top">
-                    <text class="name">{{item.name}}</text>
-                    <text class="scene-tag">{{item.scene}}</text>
-                  </view>
-                  <text class="date text-gray">{{item.date}}</text>
-                </view>
+          <view wx:if="{{batchMode}}" class="batch-row" bindtap="toggleSelectItem" data-id="{{item.id}}">
+            <view class="checkbox {{selectedIds[item.id] ? 'checkbox-checked' : ''}}">
+              <text wx:if="{{selectedIds[item.id]}}" class="checkbox-tick">✓</text>
+            </view>
+            <view class="batch-record-info">
+              <view class="batch-record-top">
+                <text class="batch-name">{{item.name}}</text>
+                <text class="batch-scene">{{item.scene}}</text>
               </view>
-              <view class="record-right">
-                <text class="amount {{item.type === 'expense' ? 'text-primary' : 'text-success'}}">
+              <view class="batch-record-bottom">
+                <text class="batch-date">{{item.date}}</text>
+                <text class="batch-amount {{item.type === 'expense' ? 'text-primary' : 'text-success'}}">
                   {{item.type === 'expense' ? '-¥' : '+¥'}}{{item.amount}}
                 </text>
               </view>
             </view>
-            <view class="record-remark" wx:if="{{item.remark}}">
-              <text class="remark-text">备注：{{item.remark}}</text>
-            </view>
           </view>
+
+          <block wx:else>
+            <view class="action-btns">
+              <view class="btn edit-btn" catchtap="editRecord" data-id="{{item.id}}">编辑</view>
+              <view class="btn delete-btn" catchtap="deleteRecord" data-id="{{item.id}}">删除</view>
+            </view>
+            <view
+              class="record-card card swipe-card"
+              style="transform: translateX({{item.offsetX}}px);"
+              bindtap="goToDetail"
+              data-id="{{item.id}}"
+              data-index="{{index}}"
+              bindtouchstart="onItemTouchStart"
+              bindtouchmove="onItemTouchMove"
+              bindtouchend="onItemTouchEnd"
+              bindtouchcancel="onItemTouchEnd"
+            >
+              <view class="record-main">
+                <view class="record-left">
+                  <view class="record-icon-wrap {{item.type === 'expense' ? 'expense-bg' : 'income-bg'}}">
+                    <image class="record-icon" src="{{item.type === 'expense' ? '/images/icons/gift-red.svg' : '/images/icons/hand-coin-green.svg'}}" mode="aspectFit"></image>
+                  </view>
+                  <view class="record-info">
+                    <view class="record-top">
+                      <text class="name">{{item.name}}</text>
+                      <text class="scene-tag">{{item.scene}}</text>
+                    </view>
+                    <text class="date text-gray">{{item.date}}</text>
+                  </view>
+                </view>
+                <view class="record-right">
+                  <text class="amount {{item.type === 'expense' ? 'text-primary' : 'text-success'}}">
+                    {{item.type === 'expense' ? '-¥' : '+¥'}}{{item.amount}}
+                  </text>
+                </view>
+              </view>
+              <view class="record-remark" wx:if="{{item.remark}}">
+                <text class="remark-text">备注：{{item.remark}}</text>
+              </view>
+            </view>
+          </block>
         </view>
       </view>
-      <view class="no-more">没有更多记录了</view>
+
+      <view wx:if="{{totalCount > 10 && totalPages > 1}}" class="pagination">
+        <text class="page-btn {{currentPage <= 0 ? 'page-btn-disabled' : ''}}" bindtap="loadPrevPage">上一页</text>
+        <text class="page-info">{{currentPage + 1}} / {{totalPages}}</text>
+        <text class="page-btn {{currentPage >= totalPages - 1 ? 'page-btn-disabled' : ''}}" bindtap="loadNextPage">下一页</text>
+      </view>
+
+      <view class="no-more">{{currentPage >= totalPages - 1 ? '没有更多记录了' : ''}}</view>
       <view class="list-bottom-space"></view>
     </block>
     
-    <!-- 空状态 -->
     <view class="empty-state" wx:else>
       <text class="empty-text text-gray">{{searchKeyword ? '未找到匹配记录' : '暂无人情往来记录'}}</text>
       <button class="btn-primary empty-btn" bindtap="goToAdd">点击添加</button>
       <view class="list-bottom-space"></view>
     </view>
-  </scroll-view>
+  </view>
+
+  <view wx:if="{{showPageSizePicker}}" class="page-size-mask" bindtap="togglePageSizePicker">
+    <view class="page-size-panel" catchtap="">
+      <view class="page-size-title">每页显示条数</view>
+      <view class="page-size-options">
+        <text
+          wx:for="{{pageSizeOptions}}"
+          wx:key="*this"
+          class="page-size-option {{pageSize === item ? 'page-size-option-active' : ''}}"
+          data-index="{{index}}"
+          catchtap="onPageSizeTap"
+        >{{item}}</text>
+      </view>
+    </view>
+  </view>
+
 </view>

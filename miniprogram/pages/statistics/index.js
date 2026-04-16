@@ -1,5 +1,6 @@
 const {
-  getStatistics
+  getStatistics,
+  resetCloudMode
 } = require('../../utils/record-service');
 const {
   hideLoading,
@@ -35,6 +36,7 @@ Page({
       });
     }
 
+    resetCloudMode();
     this.refreshStats();
   },
 

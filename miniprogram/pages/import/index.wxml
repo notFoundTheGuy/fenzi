@@ -34,7 +34,7 @@
 
     <view wx:if="{{mode === 'excel'}}" class="excel-actions">
       <button class="outline-btn" bindtap="copyTemplate">复制模板</button>
-      <button class="outline-btn" bindtap="chooseExcelFile">选择 CSV 文件</button>
+      <button class="outline-btn" bindtap="chooseExcelFile">选择文件导入</button>
       <button class="outline-btn" bindtap="pasteFromClipboard">粘贴剪贴板</button>
     </view>
   </view>
@@ -61,11 +61,11 @@
   <view class="card">
     <view class="section-head">
       <text class="section-title">识别结果校对</text>
-      <text class="result-total">共 {{parsedRecords.length}} 条 · ¥{{totalAmount}}</text>
+      <text class="result-total">共 {{parsedCount}} 条 · ¥{{totalAmount}}</text>
     </view>
 
-    <view wx:if="{{parsedRecords.length}}" class="record-list">
-      <block wx:for="{{parsedRecords}}" wx:key="key">
+    <view wx:if="{{parsedCount}}" class="record-list">
+      <block wx:for="{{displayRecords}}" wx:key="key">
         <view class="record-item">
           <view class="record-row">
             <input
@@ -96,6 +96,12 @@
           </view>
         </view>
       </block>
+
+      <view wx:if="{{totalPages > 1}}" class="pagination">
+        <text class="page-btn {{currentPage <= 0 ? 'page-btn-disabled' : ''}}" bindtap="loadPrevPage">上一页</text>
+        <text class="page-info">{{currentPage + 1}} / {{totalPages}}</text>
+        <text class="page-btn {{currentPage >= totalPages - 1 ? 'page-btn-disabled' : ''}}" bindtap="loadNextPage">下一页</text>
+      </view>
     </view>
 
     <view wx:else class="empty-state">
@@ -133,8 +139,8 @@
     <button class="bottom-cancel" bindtap="addManualRecord">
       <text class="bottom-btn-text">新增一条</text>
     </button>
-    <button class="bottom-confirm" bindtap="saveImportedRecords">
-      <text class="bottom-btn-text">确认导入</text>
+    <button class="bottom-confirm" bindtap="saveImportedRecords" disabled="{{isSaving}}">
+      <text class="bottom-btn-text">{{isSaving ? '导入中...' : '确认导入'}}</text>
     </button>
   </view>
 </view>

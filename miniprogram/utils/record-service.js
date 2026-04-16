@@ -4,10 +4,11 @@ const memoStore = require('./memo-store');
 const FUNCTION_NAME = 'recordService';
 let hasWarnedMissingFunction = false;
 let hasWarnedLocalMode = false;
-let forceLocalMode = false;
+let lastCloudFailureTime = 0;
+const CLOUD_RETRY_INTERVAL = 30000;
 
 function canUseCloud() {
-  if (forceLocalMode) {
+  if (Date.now() - lastCloudFailureTime < CLOUD_RETRY_INTERVAL) {
     return false;
   }
 
@@ -20,7 +21,7 @@ function canUseCloud() {
 }
 
 function enableLocalMode(reason) {
-  forceLocalMode = true;
+  lastCloudFailureTime = Date.now();
   if (!hasWarnedLocalMode) {
     hasWarnedLocalMode = true;
     console.warn(`云端记录服务当前不可用，已切换本地模式：${reason}`);
@@ -28,7 +29,7 @@ function enableLocalMode(reason) {
 }
 
 function resetCloudMode() {
-  forceLocalMode = false;
+  lastCloudFailureTime = 0;
   hasWarnedLocalMode = false;
 }
 
@@ -42,13 +43,18 @@ function callRecordFunction(action, payload = {}) {
       },
       success: ({ result }) => {
         if (result && result.success) {
-          resolve(result.data);
+          resolve(result);
           return;
         }
 
-        reject(new Error((result && result.errMsg) || '云函数调用失败'));
+        const errorMsg = (result && result.errMsg) || '云函数调用失败';
+        console.error('云函数调用失败:', action, errorMsg, result);
+        reject(new Error(errorMsg));
       },
-      fail: reject
+      fail: (error) => {
+        console.error('云函数调用失败:', action, error);
+        reject(error);
+      }
     });
   });
 }
@@ -80,6 +86,17 @@ function isValidationError(error) {
 }
 
 function logCloudFallback(scene, error) {
+  const errorMessage = String((error && error.message) || error || '');
+  const errCode = error && (error.errCode || error.code);
+  const errMsg = error && (error.errMsg || error.errMessage);
+  
+  console.error(`${scene} 云函数调用失败:`, {
+    message: errorMessage,
+    errCode,
+    errMsg,
+    error
+  });
+
   if (isFunctionNotFoundError(error)) {
     if (!hasWarnedMissingFunction) {
       hasWarnedMissingFunction = true;
@@ -94,7 +111,12 @@ function logCloudFallback(scene, error) {
     return;
   }
 
-  console.error(`${scene} cloud fallback`, error);
+  if (isServiceBalanceInsufficientError(error)) {
+    enableLocalMode('云服务余额不足');
+    return;
+  }
+
+  enableLocalMode(`云函数调用失败：${errorMessage}`);
 }
 
 function uploadFile(cloudPath, filePath) {
@@ -176,7 +198,8 @@ async function prepareRecordPayload(record = {}) {
 async function getDashboardData() {
   if (canUseCloud()) {
     try {
-      return await callRecordFunction('dashboard');
+      const result = await callRecordFunction('dashboard');
+      return result.data;
     } catch (error) {
       logCloudFallback('dashboard', error);
     }
@@ -189,17 +212,59 @@ async function getDashboardData() {
   };
 }
 
-async function getRecordList(filters = {}) {
+async function getRecordList(filters = {}, pagination = {}) {
   if (canUseCloud()) {
     try {
-      const records = await callRecordFunction('list', { filters });
-      return records.map((item) => normalizeRecord(item)).filter(Boolean);
+      const { offset = 0, limit = 100, fetchAll = true } = pagination;
+      
+      if (fetchAll) {
+        const allRecords = [];
+        let currentOffset = 0;
+        const batchSize = 100;
+        let hasMore = true;
+        
+        while (hasMore) {
+          const result = await callRecordFunction('list', { 
+            offset: currentOffset, 
+            limit: batchSize, 
+            filters 
+          });
+          const data = (result && result.data) || [];
+          allRecords.push(...data.map((item) => normalizeRecord(item)).filter(Boolean));
+          currentOffset += batchSize;
+          hasMore = result.hasMore || (data.length >= batchSize);
+        }
+        
+        return allRecords;
+      } else {
+        const result = await callRecordFunction('list', { offset, limit, filters });
+        console.log('getRecordList result:', result);
+        const data = (result && result.data) || [];
+        const normalizedData = data.map((item) => normalizeRecord(item)).filter(Boolean);
+        
+        console.log('getRecordList returning:', {
+          dataLength: normalizedData.length,
+          total: result.total,
+          hasMore: result.hasMore
+        });
+        
+        return {
+          data: normalizedData,
+          total: result.total || normalizedData.length,
+          hasMore: result.hasMore || false
+        };
+      }
     } catch (error) {
       logCloudFallback('list', error);
     }
   }
 
-  return localStore.filterRecords(filters).map((item) => normalizeRecord(item));
+  const filteredRecords = localStore.filterRecords(filters).map((item) => normalizeRecord(item));
+  return {
+    data: filteredRecords,
+    total: filteredRecords.length,
+    hasMore: false
+  };
 }
 
 async function getStatistics(time = '本年') {
@@ -277,7 +342,9 @@ async function saveRecord(record) {
 async function saveBatchRecords(records = []) {
   if (canUseCloud()) {
     try {
-      return await callRecordFunction('saveBatch', { records });
+      const result = await callRecordFunction('saveBatch', { records });
+      localStore.saveBatchRecords(records);
+      return result;
     } catch (error) {
       if (isValidationError(error)) {
         throw error;
@@ -352,7 +419,9 @@ async function recognizePhoto(filePath) {
 async function deleteRecord(id) {
   if (canUseCloud()) {
     try {
-      return await callRecordFunction('delete', { id });
+      const result = await callRecordFunction('delete', { id });
+      localStore.deleteRecord(id);
+      return result;
     } catch (error) {
       logCloudFallback('delete', error);
     }
@@ -394,13 +463,18 @@ async function clearAllData() {
 async function getMemoList(filter) {
   if (canUseCloud()) {
     try {
-      const memos = await callRecordFunction('memoList');
+      const result = await callRecordFunction('memoList');
+      console.log('getMemoList result:', result);
+      const memos = (result && result.data) || [];
+      console.log('getMemoList memos:', memos);
       if (!filter || filter === '全部') return memos;
       if (filter === '待完成') return memos.filter(m => !m.completed);
       if (filter === '已完成') return memos.filter(m => m.completed);
       return memos;
     } catch (error) {
       logCloudFallback('memoList', error);
+      // 出错时返回本地存储的数据，确保总有返回值
+      return memoStore.listMemos(filter);
     }
   }
 
@@ -532,7 +606,9 @@ module.exports = {
   getRecordDetail,
   getRecordList,
   getStatistics,
+  isValidationError,
   recognizePhoto,
+  resetCloudMode,
   restoreBackup,
   saveBatchRecords,
   saveMemo,

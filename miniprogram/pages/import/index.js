@@ -5,12 +5,14 @@ const {
 const {
   recognizePhoto,
   saveBatchRecords,
-  transcribeAudio
+  transcribeAudio,
+  isValidationError
 } = require('../../utils/record-service');
 const {
   parseTabularText,
   parseVoiceText
 } = require('../../utils/import-parser');
+const XLSX = require('../../utils/xlsx.mini.min');
 const {
   hideLoading,
   info,
@@ -55,6 +57,8 @@ function isRecognizeTimeoutError(error) {
     || message.includes('识别超时');
 }
 
+const PAGE_SIZE = 50;
+
 Page({
   data: {
     mode: 'photo',
@@ -71,15 +75,21 @@ Page({
     selectedImage: '',
     fileName: '',
     importText: '',
-    parsedRecords: [],
+    parsedCount: 0,
+    displayRecords: [],
+    currentPage: 0,
+    totalPages: 0,
     totalAmount: '0.00',
     voiceReady: false,
     isRecording: false,
     isTranscribing: false,
     isPhotoRecognizing: false,
     isPressingVoice: false,
-    recordButtonText: '长按开始说话'
+    recordButtonText: '长按开始说话',
+    isSaving: false
   },
+
+  _allParsedRecords: [],
 
   onLoad(options) {
     const today = formatDate(new Date());
@@ -114,8 +124,8 @@ Page({
       },
       excel: {
         pageTitle: 'Excel导入',
-        panelTitle: '粘贴表格内容',
-        panelDesc: '支持直接粘贴从 Excel 复制的多行内容，或选择 CSV 文件导入。',
+        panelTitle: '表格文件导入',
+        panelDesc: '支持 Excel (.xlsx/.xls) 和 CSV 文件直接导入，也可粘贴从 Excel 复制的表格内容。',
         textLabel: '表格内容',
         textPlaceholder: '姓名\t金额\t备注\n张三\t500\t大学室友'
       }
@@ -351,7 +361,7 @@ Page({
         importText: cleanedText
       });
       this.applyTextImport(true);
-      success(`已识别 ${this.data.parsedRecords.length} 条`);
+      success(`已识别 ${this.data.parsedCount} 条`);
     } catch (error) {
       const message = String((error && error.message) || '');
       if (isRecognizeTimeoutError(error)) {
@@ -401,29 +411,68 @@ Page({
         const lowerName = fileName.toLowerCase();
 
         this.setData({ fileName });
+        showLoading('正在解析文件...');
 
-        if (lowerName.endsWith('.xls') || lowerName.endsWith('.xlsx')) {
-          wx.showModal({
-            title: '请复制表格内容导入',
-            content: '当前版本支持粘贴 Excel 中复制的表格内容，或选择 CSV 文件导入。',
-            showCancel: false
-          });
-          return;
+        const isExcel = lowerName.endsWith('.xls') || lowerName.endsWith('.xlsx');
+
+        if (isExcel) {
+          this.parseExcelFile(file.path);
+        } else {
+          this.parseTextFile(file.path);
         }
+      }
+    });
+  },
 
-        wx.getFileSystemManager().readFile({
-          filePath: file.path,
-          encoding: 'utf8',
-          success: ({ data }) => {
-            this.setData({
-              importText: data
-            });
-            this.applyTextImport(false);
-          },
-          fail: () => {
-            info('文件读取失败');
+  parseExcelFile(filePath) {
+    wx.getFileSystemManager().readFile({
+      filePath: filePath,
+      success: (res) => {
+        try {
+          let data = res.data;
+
+          if (typeof data === 'string') {
+            const bytes = new Array(data.length);
+            for (let i = 0; i < data.length; i++) {
+              bytes[i] = data.charCodeAt(i) & 0xff;
+            }
+            data = new Uint8Array(bytes);
+          } else if (data instanceof ArrayBuffer) {
+            data = new Uint8Array(data);
           }
-        });
+
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const csvData = XLSX.utils.sheet_to_csv(firstSheet);
+
+          this.setData({ importText: csvData });
+          this.applyTextImport(false);
+          hideLoading();
+        } catch (error) {
+          hideLoading();
+          info('Excel文件解析失败，请检查文件格式');
+          console.error('Excel parse error:', error);
+        }
+      },
+      fail: () => {
+        hideLoading();
+        info('文件读取失败');
+      }
+    });
+  },
+
+  parseTextFile(filePath) {
+    wx.getFileSystemManager().readFile({
+      filePath: filePath,
+      encoding: 'utf8',
+      success: ({ data }) => {
+        this.setData({ importText: data });
+        this.applyTextImport(false);
+        hideLoading();
+      },
+      fail: () => {
+        hideLoading();
+        info('文件读取失败');
       }
     });
   },
@@ -475,54 +524,87 @@ Page({
   },
 
   setParsedRecords(records) {
+    this._allParsedRecords = records;
     const totalAmount = formatAmount(records.reduce((sum, item) => {
       return sum + Number(item.amount || 0);
     }, 0));
+    const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
+    const currentPage = 0;
+    const displayRecords = records.slice(0, PAGE_SIZE);
 
     this.setData({
-      parsedRecords: records,
+      parsedCount: records.length,
+      displayRecords,
+      currentPage,
+      totalPages,
       totalAmount
     });
   },
 
+  loadPrevPage() {
+    if (this.data.currentPage <= 0) return;
+    const page = this.data.currentPage - 1;
+    const start = page * PAGE_SIZE;
+    const displayRecords = this._allParsedRecords.slice(start, start + PAGE_SIZE);
+    this.setData({ currentPage: page, displayRecords });
+  },
+
+  loadNextPage() {
+    if (this.data.currentPage >= this.data.totalPages - 1) return;
+    const page = this.data.currentPage + 1;
+    const start = page * PAGE_SIZE;
+    const displayRecords = this._allParsedRecords.slice(start, start + PAGE_SIZE);
+    this.setData({ currentPage: page, displayRecords });
+  },
+
   addManualRecord() {
-    this.setParsedRecords([...this.data.parsedRecords, createEmptyImportedRecord()]);
+    this.setParsedRecords([...this._allParsedRecords, createEmptyImportedRecord()]);
   },
 
   removeImportedRecord(e) {
-    const index = Number(e.currentTarget.dataset.index);
-    const parsedRecords = [...this.data.parsedRecords];
-    parsedRecords.splice(index, 1);
+    const displayIndex = Number(e.currentTarget.dataset.index);
+    const pageOffset = this.data.currentPage * PAGE_SIZE;
+    const globalIndex = pageOffset + displayIndex;
+    const parsedRecords = [...this._allParsedRecords];
+    parsedRecords.splice(globalIndex, 1);
     this.setParsedRecords(parsedRecords);
   },
 
   updateRecordName(e) {
-    const index = Number(e.currentTarget.dataset.index);
+    const displayIndex = Number(e.currentTarget.dataset.index);
+    const pageOffset = this.data.currentPage * PAGE_SIZE;
+    const globalIndex = pageOffset + displayIndex;
+    this._allParsedRecords[globalIndex].name = e.detail.value;
     this.setData({
-      [`parsedRecords[${index}].name`]: e.detail.value
+      [`displayRecords[${displayIndex}].name`]: e.detail.value
     });
   },
 
   updateRecordAmount(e) {
-    const index = Number(e.currentTarget.dataset.index);
+    const displayIndex = Number(e.currentTarget.dataset.index);
+    const pageOffset = this.data.currentPage * PAGE_SIZE;
+    const globalIndex = pageOffset + displayIndex;
     const value = e.detail.value;
 
+    this._allParsedRecords[globalIndex].amount = value;
     this.setData({
-      [`parsedRecords[${index}].amount`]: value
+      [`displayRecords[${displayIndex}].amount`]: value
     });
 
-    const totalAmount = this.data.parsedRecords.reduce((sum, item, currentIndex) => {
-      const currentAmount = currentIndex === index ? Number(value || 0) : Number(item.amount || 0);
-      return sum + currentAmount;
+    const totalAmount = this._allParsedRecords.reduce((sum, item) => {
+      return sum + Number(item.amount || 0);
     }, 0);
 
     this.setData({ totalAmount: formatAmount(totalAmount) });
   },
 
   updateRecordRemark(e) {
-    const index = Number(e.currentTarget.dataset.index);
+    const displayIndex = Number(e.currentTarget.dataset.index);
+    const pageOffset = this.data.currentPage * PAGE_SIZE;
+    const globalIndex = pageOffset + displayIndex;
+    this._allParsedRecords[globalIndex].remark = e.detail.value;
     this.setData({
-      [`parsedRecords[${index}].remark`]: e.detail.value
+      [`displayRecords[${displayIndex}].remark`]: e.detail.value
     });
   },
 
@@ -540,7 +622,9 @@ Page({
   },
 
   async saveImportedRecords() {
-    const validRecords = this.data.parsedRecords
+    if (this.data.isSaving) return;
+
+    const validRecords = this._allParsedRecords
       .map((item) => ({
         name: String(item.name || '').trim(),
         amount: Number(item.amount || 0),
@@ -553,28 +637,56 @@ Page({
       return;
     }
 
+    this.setData({ isSaving: true });
+
+    const BATCH_SIZE = 100;
+    const totalBatches = Math.ceil(validRecords.length / BATCH_SIZE);
+    let totalSaved = 0;
+    let hasError = false;
+
     try {
-      showLoading('导入中...');
-      await saveBatchRecords(validRecords.map((item) => ({
-        ...item,
-        type: 'income',
-        scene: this.data.batchForm.scene,
-        date: this.data.batchForm.date
-      })));
+      for (let batchIndex = 0; batchIndex < totalBatches; batchIndex += 1) {
+        const batch = validRecords.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
+        const batchPayload = batch.map((item) => ({
+          ...item,
+          type: 'income',
+          scene: this.data.batchForm.scene,
+          date: this.data.batchForm.date
+        }));
+
+        showLoading(`导入中 ${batchIndex + 1}/${totalBatches}...`);
+
+        try {
+          await saveBatchRecords(batchPayload);
+          totalSaved += batch.length;
+        } catch (batchError) {
+          if (isValidationError(batchError)) {
+            throw batchError;
+          }
+          hasError = true;
+          console.error(`Batch ${batchIndex + 1} failed:`, batchError);
+        }
+      }
     } catch (error) {
       hideLoading();
+      this.setData({ isSaving: false });
       info('导入失败，请稍后重试');
       return;
     }
+
     hideLoading();
+    this.setData({ isSaving: false });
 
-    success(`已导入 ${validRecords.length} 条`);
-
-    setTimeout(() => {
-      wx.switchTab({
-        url: '/pages/list/index'
-      });
-    }, 1200);
+    if (totalSaved > 0) {
+      success(`已导入 ${totalSaved} 条${hasError ? '（部分失败）' : ''}`);
+      setTimeout(() => {
+        wx.switchTab({
+          url: '/pages/list/index'
+        });
+      }, 1200);
+    } else {
+      info('导入失败，请稍后重试');
+    }
   },
 
   onShareAppMessage() {

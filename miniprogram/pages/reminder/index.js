@@ -21,27 +21,9 @@ Page({
       `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')} ${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
     ) || '';
 
-    let allRecords;
-    try {
-      allRecords = await recordService.getRecordList();
-    } catch (e) {
-      allRecords = recordStore.listRecords();
-    }
-    if (!Array.isArray(allRecords)) {
-      allRecords = recordStore.listRecords();
-    }
-
-    let allMemos;
-    try {
-      allMemos = await recordService.getMemoList('待完成');
-    } catch (e) {
-      const memoStore = require('../../utils/memo-store');
-      allMemos = memoStore.listMemos('待完成');
-    }
-    if (!Array.isArray(allMemos)) {
-      const memoStore = require('../../utils/memo-store');
-      allMemos = memoStore.listMemos('待完成');
-    }
+    const allRecords = recordStore.listRecords();
+    const memoStore = require('../../utils/memo-store');
+    const allMemos = memoStore.listMemos('待完成');
 
     const records = allRecords.filter(r => r.needReminder && r.reminderDate);
     const memos = allMemos.filter(m => m.remindTime);
