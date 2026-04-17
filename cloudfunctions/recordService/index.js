@@ -329,36 +329,31 @@ async function listAllRecords(openid) {
 }
 
 async function listRecordsPaged(openid, options = {}) {
-  console.log('listRecordsPaged called with openid:', openid, 'options:', options);
-  
   await ensureCollection(COLLECTION_RECORDS);
-  
+
   const {
     offset = 0,
     limit = 100,
     filters = {}
   } = options;
-  
-  console.log('Fetching records for openid:', openid);
-  const allRecords = await listOwnedRawRecords(openid);
-  console.log('Fetched', allRecords.length, 'raw records');
-  
-  let filteredRecords = allRecords.map((item) => normalizeOutputRecord(item));
-  console.log('Normalized to', filteredRecords.length, 'records');
-  
-  if (filters && Object.keys(filters).length > 0) {
-    console.log('Applying filters:', filters);
-    filteredRecords = filterRecords(filteredRecords, filters);
-    console.log('After filtering:', filteredRecords.length, 'records');
-  }
-  
-  const total = filteredRecords.length;
-  const pagedRecords = filteredRecords.slice(offset, offset + limit);
-  
-  console.log('Returning page:', { offset, limit, total, returned: pagedRecords.length });
-  
+
+  const whereClause = buildRecordWhereClause(openid, filters);
+
+  const countResult = await db.collection(COLLECTION_RECORDS).where(whereClause).count();
+  const total = countResult.total;
+
+  const pagedResult = await db.collection(COLLECTION_RECORDS)
+    .where(whereClause)
+    .orderBy('date', 'desc')
+    .orderBy('createdAt', 'desc')
+    .skip(offset)
+    .limit(Math.min(limit, 100))
+    .get();
+
+  const data = (pagedResult.data || []).map((item) => normalizeOutputRecord(item));
+
   return {
-    data: sortRecords(pagedRecords),
+    data,
     total,
     hasMore: offset + limit < total
   };
@@ -406,6 +401,54 @@ function matchesTime(recordDate, currentTime) {
   }
 
   return String(recordDate || '').startsWith(currentTime);
+}
+
+function buildRecordWhereClause(openid, filters = {}) {
+  const { type = '全部', scene = '全部', time = '全部', dates = [], keyword = '' } = filters;
+
+  const conditions = {};
+
+  if (type !== '全部') {
+    conditions.type = type === '随礼' ? 'expense' : 'income';
+  }
+
+  if (scene !== '全部') {
+    conditions.scene = scene;
+  }
+
+  if (dates && dates.length > 0) {
+    conditions.date = _.in(dates);
+  } else if (time !== '全部') {
+    if (time === '本月') {
+      const { year, month } = getBeijingYearMonth();
+      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+      conditions.date = _.gte(`${monthPrefix}-01`).and(_.lte(`${monthPrefix}-31`));
+    } else if (time === '本年') {
+      const { year } = getBeijingYearMonth();
+      conditions.date = _.gte(`${year}-01-01`).and(_.lte(`${year}-12-31`));
+    } else if (time.includes('~')) {
+      const [start, end] = time.split('~');
+      conditions.date = _.gte(start).and(_.lte(end));
+    } else {
+      conditions.date = db.RegExp({ regexp: `^${time}`, options: '' });
+    }
+  }
+
+  if (keyword) {
+    return _.or([
+      { openid, ...conditions, name: db.RegExp({ regexp: keyword, options: 'i' }) },
+      { openid, ...conditions, scene: db.RegExp({ regexp: keyword, options: 'i' }) },
+      { openid, ...conditions, remark: db.RegExp({ regexp: keyword, options: 'i' }) },
+      { _openid: openid, ...conditions, name: db.RegExp({ regexp: keyword, options: 'i' }) },
+      { _openid: openid, ...conditions, scene: db.RegExp({ regexp: keyword, options: 'i' }) },
+      { _openid: openid, ...conditions, remark: db.RegExp({ regexp: keyword, options: 'i' }) }
+    ]);
+  }
+
+  return _.or([
+    { openid, ...conditions },
+    { _openid: openid, ...conditions }
+  ]);
 }
 
 function filterRecords(records = [], filters = {}) {
@@ -1319,13 +1362,32 @@ exports.main = async (event) => {
   try {
     switch (event.action) {
       case 'dashboard': {
-        const allRecords = await listAllRecords(OPENID);
+        const monthWhereClause = buildRecordWhereClause(OPENID, { time: '本月' });
+        const monthRecords = await fetchRecordsByWhere(monthWhereClause);
+        const normalizedMonthRecords = monthRecords.map((item) => normalizeOutputRecord(item));
+
+        const reminderWhereClause = _.or([
+          { openid: OPENID, needReminder: true },
+          { _openid: OPENID, needReminder: true }
+        ]);
+        const reminderRecords = await fetchRecordsByWhere(reminderWhereClause);
+        const normalizedReminderRecords = reminderRecords.map((item) => normalizeOutputRecord(item));
+
+        const recentWhereClause = _.or([{ openid: OPENID }, { _openid: OPENID }]);
+        const recentResult = await db.collection(COLLECTION_RECORDS)
+          .where(recentWhereClause)
+          .orderBy('date', 'desc')
+          .orderBy('createdAt', 'desc')
+          .limit(3)
+          .get();
+        const normalizedRecentRecords = (recentResult.data || []).map((item) => normalizeOutputRecord(item));
+
         return {
           success: true,
           data: {
-            overview: getOverview(filterRecords(allRecords, { time: '本月' })),
-            reminders: getReminderSummary(allRecords),
-            recentRecords: getRecentRecords(allRecords, 3)
+            overview: getOverview(normalizedMonthRecords),
+            reminders: getReminderSummary(normalizedReminderRecords),
+            recentRecords: getRecentRecords(normalizedRecentRecords, 3)
           }
         };
       }
@@ -1359,20 +1421,47 @@ exports.main = async (event) => {
           success: true,
           data: await deleteRecord(OPENID, event.id)
         };
+      case 'batchDelete': {
+        const ids = event.ids || [];
+        if (!Array.isArray(ids) || ids.length === 0) {
+          return { success: true, data: { count: 0 } };
+        }
+        let batchDeleteCount = 0;
+        for (const id of ids) {
+          try {
+            await db.collection(COLLECTION_RECORDS).doc(id).remove();
+            batchDeleteCount += 1;
+          } catch (error) {
+            continue;
+          }
+        }
+        await logOperation(OPENID, 'batchDeleteRecords', { count: batchDeleteCount, total: ids.length });
+        return { success: true, data: { count: batchDeleteCount } };
+      }
+      case 'listAll': {
+        const listAllWhereClause = buildRecordWhereClause(OPENID, event.filters || {});
+        const allFilteredRecords = await fetchRecordsByWhere(listAllWhereClause);
+        const normalizedAllRecords = allFilteredRecords.map((item) => normalizeOutputRecord(item));
+        return {
+          success: true,
+          data: sortRecords(normalizedAllRecords)
+        };
+      }
       case 'clearAll':
         return {
           success: true,
           data: await clearAllRecords(OPENID)
         };
       case 'stats': {
-        const allRecords = await listAllRecords(OPENID);
-        const filteredRecords = filterRecords(allRecords, { time: event.time || '本年' });
+        const statsWhereClause = buildRecordWhereClause(OPENID, { time: event.time || '本年' });
+        const statsRecords = await fetchRecordsByWhere(statsWhereClause);
+        const normalizedStatsRecords = statsRecords.map((item) => normalizeOutputRecord(item));
 
         return {
           success: true,
           data: {
-            overview: getOverview(filteredRecords),
-            sceneStats: getSceneStats(filteredRecords)
+            overview: getOverview(normalizedStatsRecords),
+            sceneStats: getSceneStats(normalizedStatsRecords)
           }
         };
       }

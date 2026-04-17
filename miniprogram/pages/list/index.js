@@ -2,7 +2,9 @@ const {
   formatAmount
 } = require('../../utils/record-store');
 const {
+  batchDeleteRecords,
   deleteRecord,
+  exportAllRecords,
   getRecordList,
   resetCloudMode
 } = require('../../utils/record-service');
@@ -234,7 +236,7 @@ Page({
 
   goToDetail(e) {
     if (this.data.batchMode) return;
-    if (this.data.displayRecords.some((item) => Number(item.offsetX || 0) !== 0)) {
+    if (this._hasOpenActions()) {
       this.closeAllActions();
       return;
     }
@@ -273,6 +275,7 @@ Page({
       touchStartX: e.touches[0].clientX,
       touchIndex: Number(e.currentTarget.dataset.index)
     });
+    this._openActionIndex = -1;
   },
 
   onItemTouchMove(e) {
@@ -282,40 +285,52 @@ Page({
 
     const deltaX = e.touches[0].clientX - this.data.touchStartX;
     const nextOffset = Math.min(0, Math.max(-this.data.actionWidth, deltaX));
-    const records = [...this.data.displayRecords];
 
-    records.forEach((item, currentIndex) => {
-      records[currentIndex] = {
-        ...item,
-        offsetX: currentIndex === index ? nextOffset : 0
-      };
-    });
+    const updates = {};
+    const records = this.data.displayRecords;
+    for (let i = 0; i < records.length; i++) {
+      const targetOffset = i === index ? nextOffset : 0;
+      if (records[i].offsetX !== targetOffset) {
+        updates[`displayRecords[${i}].offsetX`] = targetOffset;
+      }
+    }
 
-    this.setData({ displayRecords: records });
+    if (Object.keys(updates).length > 0) {
+      this.setData(updates);
+    }
   },
 
   onItemTouchEnd(e) {
     if (this.data.batchMode) return;
     const index = Number(e.currentTarget.dataset.index);
-    const records = [...this.data.displayRecords];
-    const currentOffset = Number(records[index].offsetX || 0);
+    const currentOffset = Number(this.data.displayRecords[index].offsetX || 0);
     const shouldOpen = Math.abs(currentOffset) > this.data.actionWidth / 2;
+    const finalOffset = shouldOpen ? -this.data.actionWidth : 0;
 
-    records[index] = {
-      ...records[index],
-      offsetX: shouldOpen ? -this.data.actionWidth : 0
-    };
+    this._openActionIndex = shouldOpen ? index : -1;
+    this.setData({
+      [`displayRecords[${index}].offsetX`]: finalOffset,
+      touchIndex: -1
+    });
+  },
 
-    this.setData({ displayRecords: records, touchIndex: -1 });
+  _hasOpenActions() {
+    return this._openActionIndex >= 0;
   },
 
   closeAllActions() {
-    this.setData({
-      displayRecords: this.data.displayRecords.map((item) => ({
-        ...item,
-        offsetX: 0
-      }))
-    });
+    if (!this._hasOpenActions()) return;
+    const updates = {};
+    const records = this.data.displayRecords;
+    for (let i = 0; i < records.length; i++) {
+      if (records[i].offsetX !== 0) {
+        updates[`displayRecords[${i}].offsetX`] = 0;
+      }
+    }
+    if (Object.keys(updates).length > 0) {
+      this.setData(updates);
+    }
+    this._openActionIndex = -1;
   },
 
   enterBatchMode() {
@@ -367,20 +382,18 @@ Page({
 
     showLoading('删除中...');
 
-    let deletedCount = 0;
-    for (let i = 0; i < ids.length; i += 1) {
-      try {
-        await deleteRecord(ids[i]);
-        deletedCount += 1;
-      } catch (error) {
-        console.error(`Batch delete failed for ${ids[i]}:`, error);
-      }
-    }
+    try {
+      const result = await batchDeleteRecords(ids);
+      const deletedCount = (result && result.count) || ids.length;
 
-    this.setData({ batchMode: false, selectedIds: {}, selectedCount: 0 });
-    await this.refreshRecords({ withLoading: false });
-    hideLoading();
-    success(`已删除 ${deletedCount} 条`);
+      this.setData({ batchMode: false, selectedIds: {}, selectedCount: 0 });
+      await this.refreshRecords({ withLoading: false });
+      hideLoading();
+      success(`已删除 ${deletedCount} 条`);
+    } catch (error) {
+      hideLoading();
+      info('删除失败，请重试');
+    }
   },
 
   async exportToExcel() {
@@ -390,18 +403,7 @@ Page({
     showLoading('正在生成Excel...');
 
     try {
-      const allRecords = [];
-      let offset = 0;
-      const batchSize = 100;
-      let hasMore = true;
-
-      while (hasMore) {
-        const result = await getRecordList(this._currentFilters, { offset, limit: batchSize, fetchAll: false });
-        const data = (result && result.data) || [];
-        allRecords.push(...data);
-        offset += batchSize;
-        hasMore = data.length >= batchSize;
-      }
+      const allRecords = await exportAllRecords(this._currentFilters);
 
       if (!allRecords.length) {
         hideLoading();

@@ -17,7 +17,8 @@ const {
   hideLoading,
   info,
   showLoading,
-  success
+  success,
+  updateLoading
 } = require('../../utils/feedback');
 
 let recordManager = null;
@@ -645,6 +646,8 @@ Page({
     let hasError = false;
 
     try {
+      showLoading(`导入中 1/${totalBatches}...`);
+
       for (let batchIndex = 0; batchIndex < totalBatches; batchIndex += 1) {
         const batch = validRecords.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
         const batchPayload = batch.map((item) => ({
@@ -654,7 +657,7 @@ Page({
           date: this.data.batchForm.date
         }));
 
-        showLoading(`导入中 ${batchIndex + 1}/${totalBatches}...`);
+        updateLoading(`导入中 ${batchIndex + 1}/${totalBatches}...`);
 
         try {
           await saveBatchRecords(batchPayload);

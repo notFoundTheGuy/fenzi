@@ -218,35 +218,13 @@ async function getRecordList(filters = {}, pagination = {}) {
       const { offset = 0, limit = 100, fetchAll = true } = pagination;
       
       if (fetchAll) {
-        const allRecords = [];
-        let currentOffset = 0;
-        const batchSize = 100;
-        let hasMore = true;
-        
-        while (hasMore) {
-          const result = await callRecordFunction('list', { 
-            offset: currentOffset, 
-            limit: batchSize, 
-            filters 
-          });
-          const data = (result && result.data) || [];
-          allRecords.push(...data.map((item) => normalizeRecord(item)).filter(Boolean));
-          currentOffset += batchSize;
-          hasMore = result.hasMore || (data.length >= batchSize);
-        }
-        
-        return allRecords;
+        const result = await callRecordFunction('listAll', { filters });
+        const data = (result && result.data) || [];
+        return data.map((item) => normalizeRecord(item)).filter(Boolean);
       } else {
         const result = await callRecordFunction('list', { offset, limit, filters });
-        console.log('getRecordList result:', result);
         const data = (result && result.data) || [];
         const normalizedData = data.map((item) => normalizeRecord(item)).filter(Boolean);
-        
-        console.log('getRecordList returning:', {
-          dataLength: normalizedData.length,
-          total: result.total,
-          hasMore: result.hasMore
-        });
         
         return {
           data: normalizedData,
@@ -259,27 +237,18 @@ async function getRecordList(filters = {}, pagination = {}) {
     }
   }
 
+  const { offset = 0, limit = 100 } = pagination;
   const filteredRecords = localStore.filterRecords(filters).map((item) => normalizeRecord(item));
   return {
-    data: filteredRecords,
+    data: filteredRecords.slice(offset, offset + limit),
     total: filteredRecords.length,
-    hasMore: false
+    hasMore: offset + limit < filteredRecords.length
   };
 }
 
 async function getStatistics(time = '本年') {
   if (canUseCloud()) {
     try {
-      if (time.includes('~')) {
-        const records = await callRecordFunction('list', { filters: { time: '全部' } });
-        const normalizedRecords = (records && records.data || records || []).map((item) => normalizeRecord(item)).filter(Boolean);
-        const localStore = require('./record-store');
-        const filteredRecords = localStore.filterRecordsFromArray(normalizedRecords, time);
-        return {
-          overview: localStore.getOverviewFromArray(filteredRecords),
-          sceneStats: localStore.getSceneStatsFromArray(filteredRecords)
-        };
-      }
       const result = await callRecordFunction('stats', { time });
       return result.data || { overview: {}, sceneStats: [] };
     } catch (error) {
@@ -431,6 +400,47 @@ async function deleteRecord(id) {
   return localStore.deleteRecord(id);
 }
 
+async function batchDeleteRecords(ids = []) {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    return { count: 0 };
+  }
+
+  if (canUseCloud()) {
+    try {
+      const result = await callRecordFunction('batchDelete', { ids });
+      ids.forEach((id) => localStore.deleteRecord(id));
+      return result;
+    } catch (error) {
+      logCloudFallback('batchDelete', error);
+    }
+  }
+
+  let count = 0;
+  for (const id of ids) {
+    try {
+      localStore.deleteRecord(id);
+      count += 1;
+    } catch (error) {
+      continue;
+    }
+  }
+  return { count };
+}
+
+async function exportAllRecords(filters = {}) {
+  if (canUseCloud()) {
+    try {
+      const result = await callRecordFunction('listAll', { filters });
+      const data = (result && result.data) || [];
+      return data.map((item) => normalizeRecord(item)).filter(Boolean);
+    } catch (error) {
+      logCloudFallback('listAll', error);
+    }
+  }
+
+  return localStore.filterRecords(filters).map((item) => normalizeRecord(item));
+}
+
 async function clearAllData() {
   let cloudResult = null;
 
@@ -465,16 +475,13 @@ async function getMemoList(filter) {
   if (canUseCloud()) {
     try {
       const result = await callRecordFunction('memoList');
-      console.log('getMemoList result:', result);
       const memos = (result && result.data) || [];
-      console.log('getMemoList memos:', memos);
       if (!filter || filter === '全部') return memos;
       if (filter === '待完成') return memos.filter(m => !m.completed);
       if (filter === '已完成') return memos.filter(m => m.completed);
       return memos;
     } catch (error) {
       logCloudFallback('memoList', error);
-      // 出错时返回本地存储的数据，确保总有返回值
       return memoStore.listMemos(filter);
     }
   }
@@ -596,9 +603,11 @@ async function restoreBackup(backupId) {
 module.exports = {
   batchCompleteMemos,
   batchDeleteMemos,
+  batchDeleteRecords,
   clearAllData,
   deleteMemo,
   deleteRecord,
+  exportAllRecords,
   getBackups,
   getDashboardData,
   getMemoDetail,

@@ -1,6 +1,9 @@
 const STORAGE_KEY = 'fenzi-records';
 const STORAGE_INIT_KEY = 'fenzi-records-initialized';
 
+let _recordsCache = null;
+let _cacheValid = false;
+
 function formatDate(date) {
   const year = date.getFullYear();
   const month = `${date.getMonth() + 1}`.padStart(2, '0');
@@ -119,6 +122,10 @@ function sortRecords(records = []) {
 }
 
 function getStoredRecords() {
+  if (_cacheValid && _recordsCache) {
+    return _recordsCache;
+  }
+
   const records = wx.getStorageSync(STORAGE_KEY);
   const initialized = wx.getStorageSync(STORAGE_INIT_KEY);
 
@@ -126,6 +133,8 @@ function getStoredRecords() {
     const seededRecords = sortRecords(DEFAULT_RECORDS.map((item) => normalizeRecord(item)));
     wx.setStorageSync(STORAGE_KEY, seededRecords);
     wx.setStorageSync(STORAGE_INIT_KEY, true);
+    _recordsCache = seededRecords;
+    _cacheValid = true;
     return seededRecords;
   }
 
@@ -134,16 +143,27 @@ function getStoredRecords() {
   }
 
   if (!Array.isArray(records)) {
+    _recordsCache = [];
+    _cacheValid = true;
     return [];
   }
 
-  return sortRecords(records.map((item) => normalizeRecord(item)));
+  _recordsCache = sortRecords(records.map((item) => normalizeRecord(item)));
+  _cacheValid = true;
+  return _recordsCache;
 }
 
 function persistRecords(records) {
   const nextRecords = sortRecords(records.map((item) => normalizeRecord(item)));
   wx.setStorageSync(STORAGE_KEY, nextRecords);
+  _recordsCache = nextRecords;
+  _cacheValid = true;
   return nextRecords;
+}
+
+function invalidateCache() {
+  _recordsCache = null;
+  _cacheValid = false;
 }
 
 function listRecords() {

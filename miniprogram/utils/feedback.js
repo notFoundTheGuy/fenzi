@@ -8,6 +8,15 @@ function showLoading(title = '加载中...') {
   });
 }
 
+function updateLoading(title = '加载中...') {
+  if (loadingCounter > 0) {
+    wx.showLoading({
+      title,
+      mask: true
+    });
+  }
+}
+
 function hideLoading() {
   if (loadingCounter <= 0) {
     return;
@@ -16,6 +25,11 @@ function hideLoading() {
   if (loadingCounter === 0) {
     wx.hideLoading();
   }
+}
+
+function forceHideLoading() {
+  loadingCounter = 0;
+  wx.hideLoading();
 }
 
 function info(title) {
@@ -33,8 +47,10 @@ function success(title) {
 }
 
 module.exports = {
+  forceHideLoading,
   hideLoading,
   info,
   showLoading,
-  success
+  success,
+  updateLoading
 };
