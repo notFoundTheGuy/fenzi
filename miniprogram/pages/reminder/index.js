@@ -1,7 +1,6 @@
-const recordStore = require('../../utils/record-store');
 const recordService = require('../../utils/record-service');
 const reminderManager = require('../../utils/reminder-manager');
-const { formatAmount } = recordStore;
+const { formatAmount } = require('../../utils/record-store');
 
 Page({
   data: {
@@ -17,60 +16,70 @@ Page({
   },
 
   async refreshData() {
-    const nowStr = reminderManager.parseReminderDateTime(
-      `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')} ${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
-    ) || '';
+    try {
+      const nowStr = reminderManager.parseReminderDateTime(
+        `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')} ${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`
+      ) || '';
 
-    const allRecords = recordStore.listRecords();
-    const memoStore = require('../../utils/memo-store');
-    const allMemos = memoStore.listMemos('待完成');
+      const allRecords = await recordService.getGiftReminderRecords();
+      const allMemos = await recordService.getMemoList('待完成');
 
-    const records = allRecords.filter(r => r.needReminder && r.reminderDate);
-    const memos = allMemos.filter(m => m.remindTime);
+      const records = allRecords.filter(r => r.needReminder && r.reminderDate);
+      const memos = allMemos.filter(m => m.remindTime);
 
-    const giftReminders = records.map(r => {
-      const reminderStr = reminderManager.parseReminderDateTime(r.reminderDate) || '';
-      const isOverdue = reminderStr <= nowStr;
-      let daysLeft = 0;
-      try {
-        daysLeft = Math.ceil((new Date(reminderStr.replace(' ', 'T')).getTime() - Date.now()) / (86400000));
-      } catch (e) { /* ignore */ }
-      return {
-        ...r,
-        amount: formatAmount(r.amount),
-        reminderDisplay: r.reminderDate,
-        isOverdue,
-        daysLeft,
-        daysText: isOverdue ? '已过期' : (daysLeft === 0 ? '今天' : `${daysLeft}天后`)
-      };
-    }).sort((a, b) => {
-      if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
-      return (a.reminderDate || '').localeCompare(b.reminderDate);
-    });
+      const giftReminders = records.map(r => {
+        const reminderStr = reminderManager.parseReminderDateTime(r.reminderDate) || '';
+        const isOverdue = reminderStr <= nowStr;
+        let daysLeft = 0;
+        try {
+          daysLeft = Math.ceil((new Date(reminderStr.replace(' ', 'T')).getTime() - Date.now()) / (86400000));
+        } catch (e) { /* ignore */ }
+        return {
+          ...r,
+          amount: formatAmount(r.amount),
+          reminderDisplay: r.reminderDate,
+          isOverdue,
+          daysLeft,
+          daysText: isOverdue ? '已过期' : (daysLeft === 0 ? '今天' : `${daysLeft}天后`)
+        };
+      }).sort((a, b) => {
+        if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+        return (a.reminderDate || '').localeCompare(b.reminderDate);
+      });
 
-    const memoReminders = memos.map(m => {
-      const isOverdue = m.remindTime <= nowStr;
-      let daysLeft = 0;
-      try {
-        daysLeft = Math.ceil((new Date(m.remindTime.replace(' ', 'T')).getTime() - Date.now()) / (86400000));
-      } catch (e) { /* ignore */ }
-      return {
-        ...m,
-        isOverdue,
-        daysLeft,
-        daysText: isOverdue ? '已过期' : (daysLeft === 0 ? '今天' : `${daysLeft}天后`)
-      };
-    }).sort((a, b) => {
-      if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
-      return (a.remindTime || '').localeCompare(b.remindTime);
-    });
+      const memoReminders = memos.map(m => {
+        const isOverdue = m.remindTime <= nowStr;
+        let daysLeft = 0;
+        try {
+          daysLeft = Math.ceil((new Date(m.remindTime.replace(' ', 'T')).getTime() - Date.now()) / (86400000));
+        } catch (e) { /* ignore */ }
+        return {
+          ...m,
+          isOverdue,
+          daysLeft,
+          daysText: isOverdue ? '已过期' : (daysLeft === 0 ? '今天' : `${daysLeft}天后`)
+        };
+      }).sort((a, b) => {
+        if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+        return (a.remindTime || '').localeCompare(b.remindTime);
+      });
 
-    this.setData({
-      giftReminders,
-      memoReminders,
-      giftCount: giftReminders.length,
-      memoCount: memoReminders.length
-    });
+      this.setData({
+        giftReminders,
+        memoReminders,
+        giftCount: giftReminders.length,
+        memoCount: memoReminders.length
+      });
+    } catch (err) {
+      console.error('提醒页数据加载失败:', err);
+      this.setData({
+        giftReminders: [],
+        memoReminders: [],
+        giftCount: 0,
+        memoCount: 0
+      });
+      wx.showToast({ title: '提醒加载失败', icon: 'none' });
+    }
   },
 
   switchTab(e) {
@@ -79,7 +88,7 @@ Page({
 
   goToRecord(e) {
     const id = e.currentTarget.dataset.id;
-    wx.navigateTo({ url: `/pages/add/index?id=${id}` });
+    wx.navigateTo({ url: `/pages/add/index?id=${id}&from=reminder` });
   },
 
   goToMemo(e) {

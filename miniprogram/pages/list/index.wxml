@@ -1,55 +1,105 @@
 <view class="page-bg">
-  <view class="top-sticky">
-    <view class="filter-bar">
-      <view class="filter-cell">
-        <picker class="filter-picker" mode="selector" range="{{typeOptions}}" bindchange="onTypeChange">
-          <view class="filter-item">
-            <text class="filter-label">类型</text>
-            <text class="filter-value {{currentType !== '全部' ? 'filter-value-active' : ''}}">{{currentType}}</text>
-            <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
-          </view>
-        </picker>
-      </view>
-      <view class="divider-vertical"></view>
-      <view class="filter-cell">
-        <picker class="filter-picker" mode="selector" range="{{sceneOptions}}" bindchange="onSceneChange">
-          <view class="filter-item">
-            <text class="filter-label">场景</text>
-            <text class="filter-value {{currentScene !== '全部' ? 'filter-value-active' : ''}}">{{currentScene}}</text>
-            <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
-          </view>
-        </picker>
-      </view>
-      <view class="divider-vertical"></view>
-      <view class="filter-cell">
-        <picker class="filter-picker" mode="selector" range="{{timeOptions}}" bindchange="onTimeChange">
-          <view class="filter-item">
-            <text class="filter-label">时间</text>
-            <text class="filter-value {{currentTime !== '全部' ? 'filter-value-active' : ''}}">{{currentTime}}</text>
-            <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
-          </view>
-        </picker>
-      </view>
-    </view>
-
-    <view class="search-wrap">
-      <view class="search-box">
-        <input
-          class="search-input"
-          value="{{searchKeyword}}"
-          placeholder="搜索姓名/场景/备注"
-          confirm-type="search"
-          bindinput="onSearchInput"
-          bindconfirm="triggerSearch"
-        />
-        <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="clearSearch">✕</text>
-        <view class="search-icon-btn" bindtap="triggerSearch">
-          <text class="icon-search">⌕</text>
+    <view class="top-sticky">
+      <view class="filter-bar">
+        <view class="filter-cell">
+          <picker class="filter-picker" mode="selector" range="{{typeOptions}}" bindchange="onTypeChange">
+            <view class="filter-item">
+              <view class="filter-texts">
+                <text class="filter-label">类型</text>
+                <view class="filter-value-wrap">
+                  <text class="filter-value {{currentType !== '全部' ? 'filter-value-active' : ''}}">{{currentType}}</text>
+                  <view wx:if="{{currentType !== '全部'}}" class="filter-clear-btn" catchtap="clearType"><text class="clear-icon">✕</text></view>
+                </view>
+              </view>
+              <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
+        </view>
+        <view class="divider-vertical"></view>
+        <view class="filter-cell">
+          <picker class="filter-picker" mode="selector" range="{{sceneOptions}}" bindchange="onSceneChange">
+            <view class="filter-item">
+              <view class="filter-texts">
+                <text class="filter-label">场景</text>
+                <view class="filter-value-wrap">
+                  <text class="filter-value {{currentScene !== '全部' ? 'filter-value-active' : ''}}">{{currentScene}}</text>
+                  <view wx:if="{{currentScene !== '全部'}}" class="filter-clear-btn" catchtap="clearScene"><text class="clear-icon">✕</text></view>
+                </view>
+              </view>
+              <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
+        </view>
+        <view class="divider-vertical"></view>
+        <view class="filter-cell">
+          <picker class="filter-picker" mode="selector" range="{{yearOptions}}" bindchange="onYearChange" bindtap="onYearPickerTap">
+            <view class="filter-item">
+              <view class="filter-texts">
+                <text class="filter-label">年份</text>
+                <view class="filter-value-wrap">
+                  <text class="filter-value {{currentYear !== '全部' ? 'filter-value-active' : ''}}">{{loadingYears ? '加载中' : currentYear}}</text>
+                  <view wx:if="{{currentYear !== '全部'}}" class="filter-clear-btn" catchtap="clearYear"><text class="clear-icon">✕</text></view>
+                </view>
+              </view>
+              <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
+        </view>
+        <view class="divider-vertical"></view>
+        <view class="filter-cell">
+          <picker class="filter-picker" mode="selector" range="{{monthOptions}}" bindchange="onMonthChange">
+            <view class="filter-item">
+              <view class="filter-texts">
+                <text class="filter-label">月份</text>
+                <view class="filter-value-wrap">
+                  <text class="filter-value {{currentMonth !== '全部' ? 'filter-value-active' : ''}}">{{currentMonth}}</text>
+                  <view wx:if="{{currentMonth !== '全部'}}" class="filter-clear-btn" catchtap="clearMonth"><text class="clear-icon">✕</text></view>
+                </view>
+              </view>
+              <image class="arrow-icon" src="/images/icons/arrow-down.svg" mode="aspectFit"></image>
+            </view>
+          </picker>
         </view>
       </view>
-      <view class="search-right" wx:if="{{!batchMode}}">
-        <text class="search-action-btn" bindtap="enterBatchMode">多选</text>
-        <text class="search-action-btn search-action-primary" bindtap="exportToExcel">导出</text>
+
+      <view class="search-wrap">
+        <view class="search-box">
+          <input
+            class="search-input"
+            value="{{searchKeyword}}"
+            placeholder="搜索姓名/场景/备注"
+            confirm-type="search"
+            bindinput="onSearchInput"
+            bindconfirm="triggerSearch"
+          />
+          <text wx:if="{{searchKeyword}}" class="search-clear" bindtap="clearSearch">✕</text>
+          <view class="search-icon-btn" bindtap="triggerSearch">
+            <text class="icon-search">⌕</text>
+          </view>
+        </view>
+        <view class="search-right" wx:if="{{!batchMode}}">
+          <text class="search-action-btn" bindtap="enterBatchMode">多选</text>
+          <text class="search-action-btn search-action-primary" bindtap="exportToExcel">导出</text>
+        </view>
+      </view>
+
+    <view class="filter-collapse-content {{showFilter ? 'expanded' : ''}}">
+      <view wx:if="{{totalCount > 0}}" class="summary-card">
+        <view class="summary-item">
+          <text class="summary-label">收礼总额</text>
+          <text class="summary-amount text-success">+¥{{filterSummary.incomeCompact}}</text>
+          <text class="summary-full text-success">¥{{filterSummary.income}}</text>
+        </view>
+        <view class="summary-item">
+          <text class="summary-label">随礼总额</text>
+          <text class="summary-amount text-primary">-¥{{filterSummary.expenseCompact}}</text>
+          <text class="summary-full text-primary">¥{{filterSummary.expense}}</text>
+        </view>
+        <view class="summary-item summary-net">
+          <text class="summary-label">净额（{{filterSummary.netType}}）</text>
+          <text class="summary-amount {{filterSummary.netSign === '-' ? 'text-primary' : 'text-success'}}">{{filterSummary.netSign}}¥{{filterSummary.netCompact}}</text>
+          <text class="summary-full {{filterSummary.netSign === '-' ? 'text-primary' : 'text-success'}}">¥{{filterSummary.net}}</text>
+        </view>
       </view>
     </view>
 
@@ -62,14 +112,17 @@
 
     <view wx:if="{{totalCount > 0}}" class="result-summary">
       <text class="summary-text">共 {{totalCount}} 条</text>
+      <view class="filter-toggle-inline" bindtap="toggleFilter">
+        <image class="toggle-icon {{showFilter ? 'rotated' : ''}}" src="/images/icons/arrow-down.svg"></image>
+      </view>
       <view class="summary-right">
-        <text wx:if="{{totalCount > 10 && totalPages > 1}}" class="summary-page">{{currentPage + 1}}/{{totalPages}}页</text>
+        <text wx:if="{{totalCount > 10 && totalPages > 1}}" class="summary-page">第{{currentPage + 1}}/{{totalPages}}页</text>
         <text wx:if="{{totalCount > 10}}" class="page-size-btn" bindtap="togglePageSizePicker">{{pageSize}}条/页</text>
       </view>
     </view>
   </view>
 
-  <view class="list-container {{batchMode ? 'batch-mode-active' : ''}}">
+  <view class="list-container {{batchMode ? 'batch-mode-active' : ''}} {{showFilter ? 'expanded' : ''}}">
     <block wx:if="{{displayRecords.length > 0}}">
       <view class="record-item" wx:for="{{displayRecords}}" wx:key="id">
         <view class="record-item-inner">

@@ -315,6 +315,27 @@ async function getDashboardReminders(openid) {
   };
 }
 
+async function listGiftReminderRecords(openid) {
+  const reminderWhereClause = _.or([
+    { openid, needReminder: true, reminderDate: _.neq('') },
+    { _openid: openid, needReminder: true, reminderDate: _.neq('') }
+  ]);
+  const reminderField = {
+    name: true,
+    amount: true,
+    scene: true,
+    reminderDate: true,
+    needReminder: true,
+    type: true,
+    date: true,
+    createdAt: true
+  };
+  const records = await fetchDocsByWhere(COLLECTION_RECORDS, reminderWhereClause, reminderField);
+  return records
+    .map((item) => normalizeOutputRecord(item))
+    .sort((left, right) => String(left.reminderDate || '').localeCompare(String(right.reminderDate || '')));
+}
+
 async function getStatsOverview(openid, time = '本年') {
   const whereClause = buildRecordWhereClause(openid, { time });
 
@@ -339,6 +360,32 @@ async function getStatsOverview(openid, time = '本年') {
   return {
     expense: normalizeAmount(data[0].expense),
     income: normalizeAmount(data[0].income)
+  };
+}
+
+async function getListSummaryByAggregate(openid, filters = {}) {
+  const whereClause = buildRecordWhereClause(openid, filters);
+
+  const $ = db.command.aggregate;
+  const pipeline = db.collection(COLLECTION_RECORDS)
+    .aggregate()
+    .match(whereClause)
+    .group({
+      _id: null,
+      expense: $.sum($.cond([$.eq(['$type', 'expense']), '$amount', 0])),
+      income: $.sum($.cond([$.eq(['$type', 'income']), '$amount', 0]))
+    })
+    .end();
+
+  const result = await pipeline;
+  const data = result.list || [];
+  const expense = data.length > 0 ? normalizeAmount(data[0].expense) : 0;
+  const income = data.length > 0 ? normalizeAmount(data[0].income) : 0;
+
+  return {
+    income,
+    expense,
+    net: normalizeAmount(income - expense)
   };
 }
 
@@ -367,18 +414,23 @@ async function getSceneStatsByAggregate(openid, time = '本年') {
   }));
 }
 
-async function fetchDocsByWhere(collection, whereClause) {
+async function fetchDocsByWhere(collection, whereClause, fieldSpec) {
   const pageSize = 100;
   let offset = 0;
   let hasMore = true;
   const allDocs = [];
 
   while (hasMore) {
-    const result = await db.collection(collection)
+    let query = db.collection(collection)
       .where(whereClause)
       .skip(offset)
-      .limit(pageSize)
-      .get();
+      .limit(pageSize);
+
+    if (fieldSpec) {
+      query = query.field(fieldSpec);
+    }
+
+    const result = await query.get();
 
     const data = result.data || [];
     allDocs.push(...data);
@@ -391,6 +443,30 @@ async function fetchDocsByWhere(collection, whereClause) {
 
 async function fetchRecordsByWhere(whereClause) {
   return fetchDocsByWhere(COLLECTION_RECORDS, whereClause);
+}
+
+async function listOwnedRecordDates(openid) {
+  const dateField = {
+    _id: true,
+    date: true
+  };
+  const [customOwnedDates, systemOwnedDates] = await Promise.all([
+    fetchDocsByWhere(COLLECTION_RECORDS, { openid }, dateField),
+    fetchDocsByWhere(COLLECTION_RECORDS, { _openid: openid }, dateField)
+  ]);
+
+  const recordMap = {};
+  [...customOwnedDates, ...systemOwnedDates].forEach((item) => {
+    if (item && item._id) {
+      recordMap[item._id] = item;
+    }
+  });
+
+  return Object.keys(recordMap).map((id) => recordMap[id]);
+}
+
+async function getAvailableYearsForUser(openid) {
+  return getAvailableYears(await listOwnedRecordDates(openid));
 }
 
 async function listOwnedRawRecords(openid) {
@@ -445,10 +521,21 @@ async function listRecordsPaged(openid, options = {}) {
   const {
     offset = 0,
     limit = 100,
-    filters = {}
+    filters = {},
+    includeMeta = true
   } = options;
+  const includeSummary = options.includeSummary == null ? includeMeta : !!options.includeSummary;
+  const includeYears = options.includeYears == null ? includeMeta : !!options.includeYears;
 
   const whereClause = buildRecordWhereClause(openid, filters);
+  let availableYears = [];
+  let summary = null;
+  if (includeYears) {
+    availableYears = getAvailableYears(await listOwnedRecordDates(openid));
+  }
+  if (includeSummary) {
+    summary = await getListSummaryByAggregate(openid, filters);
+  }
 
   const countResult = await db.collection(COLLECTION_RECORDS).where(whereClause).count();
   const total = countResult.total;
@@ -466,7 +553,9 @@ async function listRecordsPaged(openid, options = {}) {
   return {
     data,
     total,
-    hasMore: offset + limit < total
+    hasMore: offset + limit < total,
+    summary,
+    availableYears
   };
 }
 
@@ -514,8 +603,21 @@ function matchesTime(recordDate, currentTime) {
   return String(recordDate || '').startsWith(currentTime);
 }
 
+function matchesMonth(recordDate, currentMonth) {
+  if (currentMonth === '全部') {
+    return true;
+  }
+  const [year, month] = String(recordDate || '').split('-').map((item) => Number(item));
+
+  if (!year || !month) {
+    return false;
+  }
+  const monthValue = Number(String(currentMonth).replace('月', ''));
+  return month === monthValue;
+}
+
 function buildRecordWhereClause(openid, filters = {}) {
-  const { type = '全部', scene = '全部', time = '全部', dates = [], keyword = '' } = filters;
+  const { type = '全部', scene = '全部', time = '全部', month = '全部', year = '', dates = [], keyword = '' } = filters;
 
   const conditions = {};
 
@@ -529,6 +631,17 @@ function buildRecordWhereClause(openid, filters = {}) {
 
   if (dates && dates.length > 0) {
     conditions.date = _.in(dates);
+  } else if (year && month !== '全部') {
+    const monthValue = String(Number(String(month).replace('月', ''))).padStart(2, '0');
+    const monthPrefix = `${year}-${monthValue}`;
+    conditions.date = _.gte(`${monthPrefix}-01`).and(_.lte(`${monthPrefix}-31`));
+  } else if (year) {
+    conditions.date = _.gte(`${year}-01-01`).and(_.lte(`${year}-12-31`));
+  } else if (month !== '全部') {
+    const monthValue = String(Number(String(month).replace('月', ''))).padStart(2, '0');
+    if (monthValue !== 'NaN') {
+      conditions.date = db.RegExp({ regexp: `^\\d{4}-${monthValue}-`, options: '' });
+    }
   } else if (time !== '全部') {
     if (time === '本月') {
       const { year, month } = getBeijingYearMonth();
@@ -563,7 +676,7 @@ function buildRecordWhereClause(openid, filters = {}) {
 }
 
 function filterRecords(records = [], filters = {}) {
-  const { type = '全部', scene = '全部', time = '全部', dates = [], keyword = '' } = filters;
+  const { type = '全部', scene = '全部', time = '全部', month = '全部', year = '', dates = [], keyword = '' } = filters;
 
   return records.filter((item) => {
     const matchesType = type === '全部'
@@ -572,7 +685,9 @@ function filterRecords(records = [], filters = {}) {
         ? item.type === 'expense'
         : item.type === 'income';
     const matchesScene = scene === '全部' ? true : item.scene === scene;
-    const matchesTimeFilter = matchesTime(item.date, time);
+    const matchesYear = year ? String(item.date || '').startsWith(`${year}-`) : true;
+    const matchesTimeFilter = dates && dates.length > 0 ? true : matchesTime(item.date, time);
+    const matchesMonthFilter = dates && dates.length > 0 ? true : matchesMonth(item.date, month);
     
     if (dates && dates.length > 0) {
       if (!dates.includes(item.date)) return false;
@@ -592,8 +707,19 @@ function filterRecords(records = [], filters = {}) {
       if (!matchesKeyword) return false;
     }
 
-    return matchesType && matchesScene && matchesTimeFilter;
+    return matchesType && matchesScene && matchesYear && matchesTimeFilter && matchesMonthFilter;
   });
+}
+
+function getAvailableYears(records = []) {
+  const yearMap = {};
+  records.forEach((item) => {
+    const year = String(item && item.date ? item.date : '').slice(0, 4);
+    if (/^\d{4}$/.test(year)) {
+      yearMap[year] = true;
+    }
+  });
+  return Object.keys(yearMap).sort((left, right) => Number(right) - Number(left));
 }
 
 function getOverview(records = []) {
@@ -1499,16 +1625,42 @@ exports.main = async (event) => {
           }
         };
       }
+      case 'giftReminders':
+        return {
+          success: true,
+          data: await listGiftReminderRecords(OPENID)
+        };
       case 'list': {
-        const { offset = 0, limit = 100, filters = {} } = event;
-        const result = await listRecordsPaged(OPENID, { offset, limit, filters });
+        const {
+          offset = 0,
+          limit = 100,
+          filters = {},
+          includeMeta = true,
+          includeSummary = includeMeta,
+          includeYears = includeMeta
+        } = event;
+        const result = await listRecordsPaged(OPENID, {
+          offset,
+          limit,
+          filters,
+          includeMeta,
+          includeSummary,
+          includeYears
+        });
         return {
           success: true,
           data: result.data,
           total: result.total,
-          hasMore: result.hasMore
+          hasMore: result.hasMore,
+          summary: result.summary,
+          availableYears: result.availableYears
         };
       }
+      case 'availableYears':
+        return {
+          success: true,
+          data: await getAvailableYearsForUser(OPENID)
+        };
       case 'detail':
         return {
           success: true,

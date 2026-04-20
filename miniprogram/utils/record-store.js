@@ -239,8 +239,29 @@ function matchesTime(recordDate, currentTime) {
   return String(recordDate || '').startsWith(currentTime);
 }
 
+function matchesMonth(recordDate, currentMonth) {
+  if (currentMonth === '全部') {
+    return true;
+  }
+  const [year, month] = String(recordDate || '').split('-').map((item) => Number(item));
+
+  if (!year || !month) {
+    return false;
+  }
+  const monthValue = Number(String(currentMonth).replace('月', ''));
+  return month === monthValue;
+}
+
 function filterRecords(filters = {}) {
-  const { type = '全部', scene = '全部', time = '全部', keyword = '', dates = [] } = filters;
+  const {
+    type = '全部',
+    scene = '全部',
+    time = '全部',
+    month = '全部',
+    year = '',
+    keyword = '',
+    dates = []
+  } = filters;
   const records = getStoredRecords();
 
   return records.filter((item) => {
@@ -250,7 +271,9 @@ function filterRecords(filters = {}) {
         ? item.type === 'expense'
         : item.type === 'income';
     const matchesScene = scene === '全部' ? true : item.scene === scene;
-    const matchesTimeFilter = matchesTime(item.date, time);
+    const matchesYear = year ? String(item.date || '').startsWith(`${year}-`) : true;
+    const matchesTimeFilter = dates && dates.length > 0 ? true : matchesTime(item.date, time);
+    const matchesMonthFilter = dates && dates.length > 0 ? true : matchesMonth(item.date, month);
 
     if (dates && dates.length > 0) {
       if (!dates.includes(item.date)) return false;
@@ -271,8 +294,19 @@ function filterRecords(filters = {}) {
       if (!matchesKeyword) return false;
     }
 
-    return matchesType && matchesScene && matchesTimeFilter;
+    return matchesType && matchesScene && matchesYear && matchesTimeFilter && matchesMonthFilter;
   });
+}
+
+function getAvailableYears(records = []) {
+  const yearMap = {};
+  records.forEach((item) => {
+    const year = String(item && item.date ? item.date : '').slice(0, 4);
+    if (/^\d{4}$/.test(year)) {
+      yearMap[year] = true;
+    }
+  });
+  return Object.keys(yearMap).sort((left, right) => Number(right) - Number(left));
 }
 
 function formatAmount(value) {
@@ -450,6 +484,7 @@ module.exports = {
   filterRecords,
   filterRecordsFromArray,
   formatAmount,
+  formatCompactAmount,
   formatDate,
   getOverview,
   getOverviewFromArray,
@@ -458,6 +493,7 @@ module.exports = {
   getReminderSummary,
   getSceneStats,
   getSceneStatsFromArray,
+  getAvailableYears,
   listRecords,
   saveBatchRecords,
   saveRecord

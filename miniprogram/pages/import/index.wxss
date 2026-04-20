@@ -177,12 +177,24 @@ page {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 14px;
+  gap: 10px;
 }
 
 .section-title {
   font-size: 16px;
   font-weight: 600;
   color: var(--text-main);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.section-head-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
 
 .mini-btn {
@@ -194,6 +206,34 @@ page {
   background: #F2F3F5;
   color: #4E5969;
   font-size: 12px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 249, 232, 0.9), rgba(255, 240, 240, 0.7));
+  border: 1px solid rgba(204, 160, 7, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+}
+
+.icon-btn-hover {
+  transform: scale(0.9);
+  opacity: 0.8;
+}
+
+.icon-plus {
+  font-size: 20px;
+  color: #cca007;
+  font-weight: 400;
+  line-height: 1;
+  margin-top: -2px;
 }
 
 .import-textarea {
@@ -239,6 +279,13 @@ page {
 .result-total {
   font-size: 13px;
   color: #cca007;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+  display: block;
+  text-align: right;
 }
 
 .record-list {
@@ -253,6 +300,10 @@ page {
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 240, 240, 0.7));
   backdrop-filter: blur(10px);
   border: 1px solid rgba(204, 160, 7, 0.08);
+}
+
+.manual-record-item {
+  border-color: rgba(204, 160, 7, 0.14);
 }
 
 .record-row {
@@ -284,6 +335,8 @@ page {
 
 .record-amount {
   width: 120px;
+  flex: 1;
+  min-width: 120px;
   text-align: right;
   color: var(--success-color);
   font-weight: 600;
@@ -311,12 +364,9 @@ page {
   color: #86909C;
 }
 
-.add-row-btn {
-  margin-top: 16px;
-  text-align: center;
-  color: #cca007;
-  font-size: 15px;
-  font-weight: 500;
+.manual-empty-state {
+  padding-top: 16px;
+  padding-bottom: 10px;
 }
 
 .pagination {

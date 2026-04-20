@@ -5,6 +5,7 @@ const {
   batchDeleteRecords,
   deleteRecord,
   exportAllRecords,
+  getAvailableYears,
   getRecordList,
   resetCloudMode
 } = require('../../utils/record-service');
@@ -23,12 +24,24 @@ Page({
   data: {
     typeOptions: ['全部', '随礼', '收礼'],
     sceneOptions: ['全部', '结婚', '生子', '乔迁', '寿宴', '升学', '生日', '其他'],
-    timeOptions: ['全部', '本月', '本年'],
+    monthOptions: ['全部', '1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+    yearOptions: ['全部'],
     currentType: '全部',
     currentScene: '全部',
-    currentTime: '全部',
+    currentMonth: '全部',
+    currentYear: '全部',
     searchKeyword: '',
     totalCount: 0,
+    filterSummary: {
+      income: '0.00',
+      expense: '0.00',
+      net: '0.00',
+      incomeCompact: '0.00',
+      expenseCompact: '0.00',
+      netCompact: '0.00',
+      netType: '持平',
+      netSign: ''
+    },
     displayRecords: [],
     currentPage: 0,
     totalPages: 0,
@@ -40,13 +53,16 @@ Page({
     touchStartX: 0,
     touchIndex: -1,
     refreshing: false,
+    loadingYears: false,
     isExporting: false,
     batchMode: false,
     selectedIds: {},
-    selectedCount: 0
+    selectedCount: 0,
+    showFilter: true
   },
 
   _currentFilters: {},
+  _yearsLoaded: false,
 
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
@@ -55,6 +71,7 @@ Page({
       });
     }
 
+    this._yearsLoaded = false;
     resetCloudMode();
     this.refreshRecords({ withLoading: true });
   },
@@ -84,11 +101,22 @@ Page({
     this.refreshRecords({ withLoading: true });
   },
 
-  onTimeChange(e) {
+  onMonthChange(e) {
     this.setData({
-      currentTime: this.data.timeOptions[e.detail.value]
+      currentMonth: this.data.monthOptions[e.detail.value]
     });
     this.refreshRecords({ withLoading: true });
+  },
+
+  onYearChange(e) {
+    this.setData({
+      currentYear: this.data.yearOptions[e.detail.value]
+    });
+    this.refreshRecords({ withLoading: true });
+  },
+
+  onYearPickerTap() {
+    this.ensureYearOptions();
   },
 
   clearType() {
@@ -103,10 +131,20 @@ Page({
     this.refreshRecords({ withLoading: true });
   },
 
-  clearTime() {
-    if (this.data.currentTime === '全部') return;
-    this.setData({ currentTime: '全部' });
+  clearMonth() {
+    if (this.data.currentMonth === '全部') return;
+    this.setData({ currentMonth: '全部' });
     this.refreshRecords({ withLoading: true });
+  },
+
+  clearYear() {
+    if (this.data.currentYear === '全部') return;
+    this.setData({ currentYear: '全部' });
+    this.refreshRecords({ withLoading: true });
+  },
+
+  toggleFilter() {
+    this.setData({ showFilter: !this.data.showFilter });
   },
 
   onSearchInput(e) {
@@ -158,7 +196,13 @@ Page({
       const filters = this._currentFilters;
       const offset = page * this.data.pageSize;
       const limit = this.data.pageSize;
-      const result = await getRecordList(filters, { offset, limit, fetchAll: false });
+      const result = await getRecordList(filters, {
+        offset,
+        limit,
+        fetchAll: false,
+        includeSummary: false,
+        includeYears: false
+      });
       const data = (result && result.data) || [];
       const displayRecords = data.map((item) => ({
         ...item,
@@ -195,7 +239,8 @@ Page({
       const filters = {
         type: this.data.currentType,
         scene: this.data.currentScene,
-        time: this.data.currentTime,
+        month: this.data.currentMonth,
+        year: this.data.currentYear === '全部' ? '' : this.data.currentYear,
         keyword: String(this.data.searchKeyword || '').trim()
       };
 
@@ -203,10 +248,17 @@ Page({
 
       const offset = 0;
       const limit = this.data.pageSize;
-      const result = await getRecordList(filters, { offset, limit, fetchAll: false });
+      const result = await getRecordList(filters, {
+        offset,
+        limit,
+        fetchAll: false,
+        includeSummary: true,
+        includeYears: false
+      });
       const data = (result && result.data) || [];
       const totalCount = (result && result.total) || 0;
       const totalPages = Math.max(1, Math.ceil(totalCount / this.data.pageSize));
+      const summary = this._buildSummary(result && result.summary);
 
       const displayRecords = data.map((item) => ({
         ...item,
@@ -214,12 +266,16 @@ Page({
         offsetX: 0
       }));
 
-      this.setData({
+      const nextData = {
         totalCount,
         displayRecords,
         currentPage: 0,
-        totalPages
-      });
+        totalPages,
+        filterSummary: summary
+      };
+
+      this.setData(nextData);
+      this.ensureYearOptions();
     } catch (error) {
       console.error('refreshRecords error:', error);
       info('记录加载失败');
@@ -227,6 +283,62 @@ Page({
       if (withLoading) hideLoading();
       if (stopPullDown) wx.stopPullDownRefresh();
       this.setData({ refreshing: false });
+    }
+  },
+
+  _buildSummary(summary = {}) {
+    const income = Number(summary.income || 0);
+    const expense = Number(summary.expense || 0);
+    const netValue = Number(summary.net == null ? (income - expense) : summary.net);
+    const netType = netValue > 0 ? '多收' : (netValue < 0 ? '多随' : '持平');
+    const netSign = netValue > 0 ? '+' : (netValue < 0 ? '-' : '');
+
+    return {
+      income: formatAmount(income),
+      expense: formatAmount(expense),
+      net: formatAmount(Math.abs(netValue)),
+      incomeCompact: this._formatCompactAmount(income),
+      expenseCompact: this._formatCompactAmount(expense),
+      netCompact: this._formatCompactAmount(Math.abs(netValue)),
+      netType,
+      netSign
+    };
+  },
+
+  _formatCompactAmount(value) {
+    const amount = Math.abs(Number(value || 0));
+    if (amount >= 100000000) {
+      return `${Number((amount / 100000000).toFixed(2)).toString()}亿`;
+    }
+    if (amount >= 10000) {
+      return `${Number((amount / 10000).toFixed(2)).toString()}万`;
+    }
+    return formatAmount(amount);
+  },
+
+  async ensureYearOptions() {
+    if (this._yearsLoaded || this.data.loadingYears) {
+      return;
+    }
+
+    this.setData({ loadingYears: true });
+    try {
+      const availableYears = await getAvailableYears();
+      const yearOptions = ['全部', ...availableYears];
+      const nextData = {
+        yearOptions,
+        loadingYears: false
+      };
+
+      if (this.data.currentYear !== '全部' && !yearOptions.includes(this.data.currentYear)) {
+        nextData.currentYear = '全部';
+        this._currentFilters.year = '';
+      }
+
+      this._yearsLoaded = true;
+      this.setData(nextData);
+    } catch (error) {
+      this.setData({ loadingYears: false });
     }
   },
 
@@ -259,6 +371,7 @@ Page({
         if (!res.confirm) return;
         try {
           await deleteRecord(id);
+          this._yearsLoaded = false;
           this.refreshRecords({ withLoading: false });
         } catch (error) {
           wx.showToast({ title: '删除失败，请重试', icon: 'none' });
@@ -387,6 +500,7 @@ Page({
       const deletedCount = (result && result.count) || ids.length;
 
       this.setData({ batchMode: false, selectedIds: {}, selectedCount: 0 });
+      this._yearsLoaded = false;
       await this.refreshRecords({ withLoading: false });
       hideLoading();
       success(`已删除 ${deletedCount} 条`);

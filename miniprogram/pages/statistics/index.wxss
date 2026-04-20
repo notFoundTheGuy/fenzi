@@ -154,7 +154,6 @@ page {
   font-weight: bold;
   margin-top: 8px;
   line-height: 1;
-  color: #67C23A;
   display: flex;
   align-items: baseline;
   justify-content: center;
@@ -163,6 +162,14 @@ page {
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+}
+
+.total-net-positive {
+  color: #67C23A;
+}
+
+.total-net-negative {
+  color: #F56C6C;
 }
 .amount-prefix {
   font-size: 0.62em;

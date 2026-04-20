@@ -19,6 +19,16 @@ const CHINESE_UNIT_MAP = {
   万: 10000
 };
 
+const AMOUNT_SUFFIX_MULTIPLIER = {
+  k: 1000,
+  w: 10000,
+  十: 10,
+  百: 100,
+  千: 1000,
+  万: 10000,
+  萬: 10000
+};
+
 function sanitizeText(text = '') {
   return String(text)
     .replace(/[：:]/g, ' ')
@@ -84,13 +94,46 @@ function parseAmountToken(token = '') {
   const cleaned = token
     .replace(/人民币|礼金|礼钱|随礼|收礼/g, '')
     .replace(/[¥￥]/g, '')
+    .replace(/元整/g, '元')
+    .replace(/[Ｋｋ]/g, 'k')
+    .replace(/[Ｗｗ]/g, 'w')
+    .replace(/[,，\s]/g, '')
+    .replace(/元/g, '')
     .trim();
 
   if (!cleaned) {
     return 0;
   }
 
-  const digitValue = cleaned.match(/\d+(?:\.\d+)?/);
+  const compactAmount = cleaned.match(/^(\d+(?:\.\d+)?)([kKwW十百千万萬])$/);
+
+  if (compactAmount) {
+    const value = Number(compactAmount[1]);
+    const unit = compactAmount[2].toLowerCase();
+    const multiplier = AMOUNT_SUFFIX_MULTIPLIER[unit] || AMOUNT_SUFFIX_MULTIPLIER[compactAmount[2]] || 1;
+
+    return value * multiplier;
+  }
+
+  const segmentedPattern = /(\d+(?:\.\d+)?)([kKwW十百千万萬])/g;
+  let segmentedMatched = false;
+  let segmentedTotal = 0;
+  let match = segmentedPattern.exec(cleaned);
+
+  while (match) {
+    const value = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    const multiplier = AMOUNT_SUFFIX_MULTIPLIER[unit] || AMOUNT_SUFFIX_MULTIPLIER[match[2]] || 1;
+    segmentedTotal += value * multiplier;
+    segmentedMatched = true;
+    match = segmentedPattern.exec(cleaned);
+  }
+
+  if (segmentedMatched && cleaned.replace(segmentedPattern, '') === '') {
+    return segmentedTotal;
+  }
+
+  const digitValue = cleaned.match(/^\d+(?:\.\d+)?$/);
 
   if (digitValue) {
     return Number(digitValue[0]);
@@ -129,7 +172,7 @@ function parseLineRecord(line = '') {
     return null;
   }
 
-  const directDigitMatch = cleaned.match(/(\d+(?:\.\d+)?)(?:\s*元)?$/);
+  const directDigitMatch = cleaned.match(/([零一二两三四五六七八九十百千万萬点\d.kKwW]+)(?:\s*元)?$/);
 
   if (directDigitMatch) {
     const amount = parseAmountToken(directDigitMatch[1]);
@@ -151,11 +194,11 @@ function parseLineRecord(line = '') {
   for (let index = 1; index < cleaned.length; index += 1) {
     const amountToken = cleaned.slice(index).trim();
 
-    if (!/^[零一二两三四五六七八九\d][零一二两三四五六七八九十百千万点\d]*(?:元)?$/.test(amountToken)) {
+    if (!/^[零一二两三四五六七八九\d][零一二两三四五六七八九十百千万萬点.kKwW\d]*(?:元)?$/.test(amountToken)) {
       continue;
     }
 
-    if (!/[十百千万点\d元]/.test(amountToken)) {
+    if (!/[十百千万萬点.kKwW\d元]/.test(amountToken)) {
       continue;
     }
 
@@ -165,7 +208,7 @@ function parseLineRecord(line = '') {
       .replace(/[^\u4e00-\u9fa5A-Za-z·\s]/g, '')
       .trim();
 
-    if (/[十百千万点]/.test(name)) {
+    if (/[十百千万萬点]/.test(name)) {
       continue;
     }
 
@@ -188,14 +231,14 @@ function parseLineRecords(line = '') {
   }
 
   const matches = [];
-  const pattern = /([\u4e00-\u9fa5A-Za-z·]{1,20})\s*([零一二两三四五六七八九\d][零一二两三四五六七八九十百千万点\d]*(?:\.\d+)?)(?:\s*元)?/g;
+  const pattern = /([\u4e00-\u9fa5A-Za-z·]{1,20})\s*([零一二两三四五六七八九\d][零一二两三四五六七八九十百千万萬点.kKwW\d]*(?:\.\d+)?(?:[kKwW千萬万])?)(?:\s*元)?/g;
   let matched = pattern.exec(cleaned);
 
   while (matched) {
     const name = String(matched[1] || '').trim();
     const amount = parseAmountToken(matched[2] || '');
 
-    if (name && !/[十百千万点]/.test(name) && amount > 0) {
+    if (name && !/[十百千万萬点]/.test(name) && amount > 0) {
       matches.push({
         name,
         amount

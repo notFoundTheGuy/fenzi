@@ -119,8 +119,9 @@ Page({
   },
 
   onAmountInput(e) {
+    const amount = String(e.detail.value || '').slice(0, 7);
     this.setData({
-      'formData.amount': e.detail.value
+      'formData.amount': amount
     });
   },
 
@@ -177,8 +178,9 @@ Page({
   },
 
   handleBatch(e) {
+    const importType = this.data.currentType || 'income';
     wx.navigateTo({
-      url: `/pages/import/index?mode=${e.currentTarget.dataset.action}`
+      url: `/pages/import/index?mode=${e.currentTarget.dataset.action}&type=${importType}`
     });
   },
 
@@ -249,11 +251,11 @@ Page({
     success(recordId ? '修改成功' : '保存成功');
 
     setTimeout(() => {
-      if (this.data.from === 'list') {
+      if (this.data.from === 'list' || this.data.from === 'reminder') {
         wx.navigateBack({
           fail: () => {
-            wx.switchTab({
-              url: '/pages/list/index'
+            wx.navigateTo({
+              url: this.data.from === 'reminder' ? '/pages/reminder/index' : '/pages/list/index'
             });
           }
         });

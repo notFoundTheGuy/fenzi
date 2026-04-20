@@ -1,6 +1,4 @@
-const memoStore = require('./memo-store');
-const recordStore = require('./record-store');
-const { getRecordList, getMemoList } = require('./record-service');
+const { getGiftReminderRecords, getMemoList } = require('./record-service');
 
 const TEMPLATE_ID = 'xSsL8Xa6TWLHz9aQQhD9paFM4tJ2QAvSWHNyNAnG8NU';
 const NOTIFIED_KEY = 'fenzi-reminder-notified';
@@ -90,8 +88,8 @@ function isDue(remindTimeStr, nowStr) {
 async function getDueReminders() {
   const nowStr = getNowStr();
 
-  const allMemos = memoStore.getStoredMemos();
-  const allRecords = recordStore.listRecords();
+  const allMemos = await getMemoList('待完成');
+  const allRecords = await getGiftReminderRecords();
 
   const dueMemos = allMemos.filter(m => {
     if (m.completed || !m.remindTime) return false;
@@ -121,17 +119,18 @@ async function checkAndShowReminders(forceCheck) {
   }
 
   const { dueMemos, dueRecords } = await getDueReminders();
-  
-  const total = dueMemos.length + dueRecords.length;
-  if (total === 0) {
-    return;
-  }
-
-  wx.setStorageSync('fenzi-reminder-check', checkKey);
 
   const notifiedSet = getNotifiedSet();
   const newDueMemos = dueMemos.filter(m => !notifiedSet.has(`memo_${m.id}`));
   const newDueRecords = dueRecords.filter(r => !notifiedSet.has(`gift_${r.id}`));
+  const totalNew = newDueMemos.length + newDueRecords.length;
+
+  if (totalNew === 0) {
+    wx.setStorageSync('fenzi-reminder-check', checkKey);
+    return;
+  }
+
+  wx.setStorageSync('fenzi-reminder-check', checkKey);
 
   newDueMemos.forEach(m => {
     notifiedSet.add(`memo_${m.id}`);
@@ -142,20 +141,20 @@ async function checkAndShowReminders(forceCheck) {
   saveNotifiedSet(notifiedSet);
 
   let content = '';
-  if (dueMemos.length > 0) {
-    content += `备忘提醒 (${dueMemos.length}条)：\n`;
-    dueMemos.slice(0, 3).forEach(m => {
+  if (newDueMemos.length > 0) {
+    content += `备忘提醒 (${newDueMemos.length}条)：\n`;
+    newDueMemos.slice(0, 3).forEach(m => {
       content += `· ${m.title}\n`;
     });
-    if (dueMemos.length > 3) content += `· 还有${dueMemos.length - 3}条...\n`;
+    if (newDueMemos.length > 3) content += `· 还有${newDueMemos.length - 3}条...\n`;
   }
-  if (dueRecords.length > 0) {
+  if (newDueRecords.length > 0) {
     if (content) content += '\n';
-    content += `待回礼提醒 (${dueRecords.length}条)：\n`;
-    dueRecords.slice(0, 3).forEach(r => {
+    content += `待回礼提醒 (${newDueRecords.length}条)：\n`;
+    newDueRecords.slice(0, 3).forEach(r => {
       content += `· ${r.name} ${r.scene} ¥${r.amount}\n`;
     });
-    if (dueRecords.length > 3) content += `· 还有${dueRecords.length - 3}条...\n`;
+    if (newDueRecords.length > 3) content += `· 还有${newDueRecords.length - 3}条...\n`;
   }
 
   wx.showModal({

@@ -80,6 +80,7 @@
               data-index="{{index}}"
               value="{{item.amount}}"
               type="digit"
+              maxlength="7"
               placeholder="金额"
               bindinput="updateRecordAmount"
             />
@@ -105,10 +106,59 @@
     </view>
 
     <view wx:else class="empty-state">
-      <text class="empty-text">还没有可导入的记录，先解析内容或手动新增一条。</text>
+      <text class="empty-text">还没有解析到可导入的记录，先解析内容后再校对。</text>
+    </view>
+  </view>
+
+  <view id="manual-record-section" class="card">
+    <view class="section-head">
+      <text class="section-title">手动补录</text>
+      <view class="section-head-actions">
+        <text class="result-total">共 {{manualCount}} 条 · ¥{{manualTotalAmount}}</text>
+        <view class="icon-btn" hover-class="icon-btn-hover" bindtap="addManualRecord">
+          <text class="icon-plus">+</text>
+        </view>
+      </view>
     </view>
 
-    <view class="add-row-btn" bindtap="addManualRecord">+ 手动新增一条记录</view>
+    <view wx:if="{{manualCount}}" class="record-list">
+      <block wx:for="{{manualRecords}}" wx:key="key">
+        <view class="record-item manual-record-item">
+          <view class="record-row">
+            <input
+              class="record-name"
+              data-index="{{index}}"
+              value="{{item.name}}"
+              placeholder="姓名"
+              bindinput="updateManualRecordName"
+            />
+            <input
+              class="record-amount"
+              data-index="{{index}}"
+              value="{{item.amount}}"
+              type="digit"
+              maxlength="7"
+              placeholder="金额"
+              bindinput="updateManualRecordAmount"
+            />
+          </view>
+          <view class="record-row secondary-row">
+            <input
+              class="record-remark"
+              data-index="{{index}}"
+              value="{{item.remark}}"
+              placeholder="备注（选填）"
+              bindinput="updateManualRecordRemark"
+            />
+            <text class="remove-btn" data-index="{{index}}" bindtap="removeManualRecord">删除</text>
+          </view>
+        </view>
+      </block>
+    </view>
+
+    <view wx:else class="empty-state manual-empty-state">
+      <text class="empty-text">手动新增的记录会展示在这里，和导入结果分开展示。</text>
+    </view>
   </view>
 
   <view class="card">

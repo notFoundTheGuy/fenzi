@@ -1,5 +1,5 @@
 const {
-  formatAmount,
+  formatCompactAmount,
   formatDate
 } = require('../../utils/record-store');
 const {
@@ -58,11 +58,24 @@ function isRecognizeTimeoutError(error) {
     || message.includes('识别超时');
 }
 
+function normalizeServiceText(result) {
+  if (typeof result === 'string') {
+    return result.trim();
+  }
+  if (!result || typeof result !== 'object') {
+    return String(result || '').trim();
+  }
+  const text = result.data || result.text || result.content || '';
+  return String(text).trim();
+}
+
 const PAGE_SIZE = 50;
 
 Page({
   data: {
     mode: 'photo',
+    importType: 'income',
+    importTypeLabel: '收礼',
     pageTitle: '拍照导入',
     panelTitle: '',
     panelDesc: '',
@@ -78,9 +91,12 @@ Page({
     importText: '',
     parsedCount: 0,
     displayRecords: [],
+    manualRecords: [],
     currentPage: 0,
     totalPages: 0,
     totalAmount: '0.00',
+    manualCount: 0,
+    manualTotalAmount: '0.00',
     voiceReady: false,
     isRecording: false,
     isTranscribing: false,
@@ -95,39 +111,43 @@ Page({
   onLoad(options) {
     const today = formatDate(new Date());
     const mode = options.mode || 'photo';
+    const importType = options.type === 'expense' ? 'expense' : 'income';
+    const importTypeLabel = importType === 'expense' ? '随礼' : '收礼';
 
     this.setData({
-      'batchForm.date': today
+      'batchForm.date': today,
+      importType,
+      importTypeLabel
     });
 
-    this.applyMode(mode);
+    this.applyMode(mode, importTypeLabel);
   },
 
   onUnload() {
     this.stopRecord();
   },
 
-  applyMode(mode) {
+  applyMode(mode, importTypeLabel = '收礼') {
     const modeConfig = {
       photo: {
-        pageTitle: '拍照导入',
-        panelTitle: '拍照上传礼单',
-        panelDesc: '支持拍照或从相册选择礼单照片，再结合下方文本快速整理记录。',
-        textLabel: '礼单文本',
+        pageTitle: `拍照导入${importTypeLabel}`,
+        panelTitle: `拍照上传${importTypeLabel}礼单`,
+        panelDesc: `支持拍照或从相册选择${importTypeLabel}礼单照片，再结合下方文本快速整理记录。`,
+        textLabel: `${importTypeLabel}礼单文本`,
         textPlaceholder: '请输入或粘贴礼单内容，例如：张三500元\n李四1000元'
       },
       voice: {
-        pageTitle: '语音录入',
-        panelTitle: '连续语音识别',
-        panelDesc: '长按说话自动转文字；若识别失败，可直接粘贴语音转写内容导入。',
-        textLabel: '识别结果',
+        pageTitle: `语音录入${importTypeLabel}`,
+        panelTitle: `连续语音识别${importTypeLabel}`,
+        panelDesc: `长按说话自动转文字；若识别失败，可直接粘贴${importTypeLabel}语音转写内容导入。`,
+        textLabel: `${importTypeLabel}识别结果`,
         textPlaceholder: '例如：张三五百，李四两千'
       },
       excel: {
-        pageTitle: 'Excel导入',
-        panelTitle: '表格文件导入',
-        panelDesc: '支持 Excel (.xlsx/.xls) 和 CSV 文件直接导入，也可粘贴从 Excel 复制的表格内容。',
-        textLabel: '表格内容',
+        pageTitle: `Excel导入${importTypeLabel}`,
+        panelTitle: `表格文件导入${importTypeLabel}`,
+        panelDesc: `支持 Excel (.xlsx/.xls) 和 CSV 文件直接导入，也可粘贴从 Excel 复制的${importTypeLabel}表格内容。`,
+        textLabel: `${importTypeLabel}表格内容`,
         textPlaceholder: '姓名\t金额\t备注\n张三\t500\t大学室友'
       }
     }[mode] || {};
@@ -274,7 +294,7 @@ Page({
 
     try {
       const text = await transcribeAudio(filePath, { language: 'zh' });
-      const transcript = String(text || '').trim();
+      const transcript = normalizeServiceText(text);
 
       if (!transcript) {
         info('没有识别到语音内容');
@@ -351,7 +371,7 @@ Page({
 
     try {
       const recognizedText = await recognizePhoto(this.data.selectedImage);
-      const cleanedText = String(recognizedText || '').trim();
+      const cleanedText = normalizeServiceText(recognizedText);
 
       if (!cleanedText) {
         info('未识别到有效礼单内容');
@@ -524,21 +544,45 @@ Page({
     }
   },
 
-  setParsedRecords(records) {
+  setParsedRecords(records, options = {}) {
+    const preferredPage = Number.isInteger(options.currentPage) ? options.currentPage : 0;
     this._allParsedRecords = records;
-    const totalAmount = formatAmount(records.reduce((sum, item) => {
+    const totalAmount = formatCompactAmount(records.reduce((sum, item) => {
       return sum + Number(item.amount || 0);
     }, 0));
     const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
-    const currentPage = 0;
-    const displayRecords = records.slice(0, PAGE_SIZE);
+    const currentPage = Math.max(0, Math.min(preferredPage, totalPages - 1));
+    const start = currentPage * PAGE_SIZE;
 
     this.setData({
       parsedCount: records.length,
-      displayRecords,
+      displayRecords: records.slice(start, start + PAGE_SIZE),
       currentPage,
       totalPages,
       totalAmount
+    });
+  },
+
+  setManualRecords(records, callback) {
+    const manualRecords = Array.isArray(records) ? records : [];
+    const manualTotalAmount = formatCompactAmount(manualRecords.reduce((sum, item) => {
+      return sum + Number(item.amount || 0);
+    }, 0));
+
+    this.setData(
+      {
+        manualRecords,
+        manualCount: manualRecords.length,
+        manualTotalAmount
+      },
+      callback
+    );
+  },
+
+  scrollToManualSection() {
+    wx.pageScrollTo({
+      selector: '#manual-record-section',
+      duration: 240
     });
   },
 
@@ -559,7 +603,15 @@ Page({
   },
 
   addManualRecord() {
-    this.setParsedRecords([...this._allParsedRecords, createEmptyImportedRecord()]);
+    this.setManualRecords(
+      [
+        ...this.data.manualRecords,
+        createEmptyImportedRecord()
+      ],
+      () => {
+        this.scrollToManualSection();
+      }
+    );
   },
 
   removeImportedRecord(e) {
@@ -568,7 +620,9 @@ Page({
     const globalIndex = pageOffset + displayIndex;
     const parsedRecords = [...this._allParsedRecords];
     parsedRecords.splice(globalIndex, 1);
-    this.setParsedRecords(parsedRecords);
+    this.setParsedRecords(parsedRecords, {
+      currentPage: this.data.currentPage
+    });
   },
 
   updateRecordName(e) {
@@ -585,7 +639,7 @@ Page({
     const displayIndex = Number(e.currentTarget.dataset.index);
     const pageOffset = this.data.currentPage * PAGE_SIZE;
     const globalIndex = pageOffset + displayIndex;
-    const value = e.detail.value;
+    const value = String(e.detail.value || '').slice(0, 7);
 
     this._allParsedRecords[globalIndex].amount = value;
     this.setData({
@@ -596,7 +650,7 @@ Page({
       return sum + Number(item.amount || 0);
     }, 0);
 
-    this.setData({ totalAmount: formatAmount(totalAmount) });
+    this.setData({ totalAmount: formatCompactAmount(totalAmount) });
   },
 
   updateRecordRemark(e) {
@@ -606,6 +660,62 @@ Page({
     this._allParsedRecords[globalIndex].remark = e.detail.value;
     this.setData({
       [`displayRecords[${displayIndex}].remark`]: e.detail.value
+    });
+  },
+
+  removeManualRecord(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const manualRecords = [...this.data.manualRecords];
+    manualRecords.splice(index, 1);
+    this.setManualRecords(manualRecords);
+  },
+
+  updateManualRecordName(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const manualRecords = [...this.data.manualRecords];
+
+    if (!manualRecords[index]) {
+      return;
+    }
+
+    manualRecords[index].name = e.detail.value;
+    this.setData({
+      [`manualRecords[${index}].name`]: e.detail.value
+    });
+  },
+
+  updateManualRecordAmount(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const value = String(e.detail.value || '').slice(0, 7);
+    const manualRecords = [...this.data.manualRecords];
+
+    if (!manualRecords[index]) {
+      return;
+    }
+
+    manualRecords[index].amount = value;
+
+    const manualTotalAmount = formatCompactAmount(manualRecords.reduce((sum, item) => {
+      return sum + Number(item.amount || 0);
+    }, 0));
+
+    this.setData({
+      [`manualRecords[${index}].amount`]: value,
+      manualTotalAmount
+    });
+  },
+
+  updateManualRecordRemark(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    const manualRecords = [...this.data.manualRecords];
+
+    if (!manualRecords[index]) {
+      return;
+    }
+
+    manualRecords[index].remark = e.detail.value;
+    this.setData({
+      [`manualRecords[${index}].remark`]: e.detail.value
     });
   },
 
@@ -625,13 +735,21 @@ Page({
   async saveImportedRecords() {
     if (this.data.isSaving) return;
 
-    const validRecords = this._allParsedRecords
+    const importedRecords = this._allParsedRecords
       .map((item) => ({
         name: String(item.name || '').trim(),
         amount: Number(item.amount || 0),
         remark: String(item.remark || '').trim()
       }))
       .filter((item) => item.name && item.amount > 0);
+    const manualRecords = this.data.manualRecords
+      .map((item) => ({
+        name: String(item.name || '').trim(),
+        amount: Number(item.amount || 0),
+        remark: String(item.remark || '').trim()
+      }))
+      .filter((item) => item.name && item.amount > 0);
+    const validRecords = importedRecords.concat(manualRecords);
 
     if (!validRecords.length) {
       info('请先整理至少一条有效记录');
@@ -652,7 +770,7 @@ Page({
         const batch = validRecords.slice(batchIndex * BATCH_SIZE, (batchIndex + 1) * BATCH_SIZE);
         const batchPayload = batch.map((item) => ({
           ...item,
-          type: 'income',
+          type: this.data.importType,
           scene: this.data.batchForm.scene,
           date: this.data.batchForm.date
         }));

@@ -50,7 +50,7 @@
     </view>
     <view class="stat-main">
       <text class="stat-label">净收支 (结余)</text>
-      <view class="total-net">
+      <view class="total-net {{statData.netValue < 0 ? 'total-net-negative' : 'total-net-positive'}}">
         <text class="amount-prefix">{{statData.netValue >= 0 ? '+¥' : '-¥'}}</text>
         <text class="amount-value">{{statData.netCompact}}</text>
       </view>

@@ -4,8 +4,8 @@
     <view class="type-btn {{currentType === 'income' ? 'active-income' : ''}}" bindtap="switchType" data-type="income">收礼</view>
   </view>
 
-  <view class="batch-section card" wx:if="{{currentType === 'income'}}">
-    <text class="batch-title text-gray">高效批量收礼</text>
+  <view class="batch-section card">
+    <text class="batch-title text-gray">高效批量{{currentType === 'expense' ? '随礼' : '收礼'}}</text>
     <view class="batch-actions">
       <view class="batch-item" bindtap="handleBatch" data-action="photo">
         <view class="batch-icon-wrap">
@@ -33,7 +33,7 @@
       <text class="amount-label text-gray">金额 (元)</text>
       <view class="amount-input-wrap">
         <text class="amount-symbol text-primary">¥</text>
-        <input class="amount-input" type="digit" placeholder="0.00" placeholder-class="amount-placeholder" value="{{formData.amount}}" bindinput="onAmountInput" />
+        <input class="amount-input" type="digit" maxlength="7" placeholder="0.00" placeholder-class="amount-placeholder" value="{{formData.amount}}" bindinput="onAmountInput" />
       </view>
     </view>
     

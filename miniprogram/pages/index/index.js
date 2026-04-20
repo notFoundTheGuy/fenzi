@@ -1,15 +1,13 @@
 const {
   getDashboardData,
+  getGiftReminderRecords,
   getRecordList,
   getMemoList,
   resetCloudMode
 } = require('../../utils/record-service');
 const {
-  hideLoading,
-  info,
-  showLoading
+  info
 } = require('../../utils/feedback');
-const memoStore = require('../../utils/memo-store');
 const recordStore = require('../../utils/record-store');
 const reminderManager = require('../../utils/reminder-manager');
 const { formatAmount } = recordStore;
@@ -59,17 +57,34 @@ Page({
       this.setData({ overviewLoading: true });
 
       const data = await getDashboardData();
+      let reminderSummary = data && data.reminders ? data.reminders : {
+        count: 0,
+        total: '0.00',
+        names: []
+      };
+
+      try {
+        const reminderRecords = await getGiftReminderRecords();
+        reminderSummary = {
+          count: (reminderRecords || []).length,
+          total: formatAmount((reminderRecords || []).reduce((sum, item) => sum + Number(item.amount || 0), 0)),
+          names: (reminderRecords || []).slice(0, 3).map((item) => String(item.name || '').slice(0, 1))
+        };
+      } catch (e) {
+        // Fall back to dashboard summary when list retrieval fails.
+      }
 
       let memoPendingCount = 0;
       try {
         const allMemos = await getMemoList('待完成');
         memoPendingCount = (allMemos || []).filter(m => !m.completed).length;
       } catch (e) {
-        memoPendingCount = memoStore.getPendingMemoCount();
+        memoPendingCount = 0;
       }
 
       this.setData({
         ...data,
+        reminders: reminderSummary,
         memoPendingCount,
         overviewLoading: false
       });

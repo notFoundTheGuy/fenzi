@@ -1,17 +1,7 @@
-const localStore = require('./record-store');
-const memoStore = require('./memo-store');
-
 const FUNCTION_NAME = 'recordService';
 let hasWarnedMissingFunction = false;
-let hasWarnedLocalMode = false;
-let lastCloudFailureTime = 0;
-const CLOUD_RETRY_INTERVAL = 30000;
 
 function canUseCloud() {
-  if (Date.now() - lastCloudFailureTime < CLOUD_RETRY_INTERVAL) {
-    return false;
-  }
-
   try {
     const app = getApp();
     return !!(wx.cloud && app && app.globalData && app.globalData.env);
@@ -20,17 +10,8 @@ function canUseCloud() {
   }
 }
 
-function enableLocalMode(reason) {
-  lastCloudFailureTime = Date.now();
-  if (!hasWarnedLocalMode) {
-    hasWarnedLocalMode = true;
-    console.warn(`云端记录服务当前不可用，已切换本地模式：${reason}`);
-  }
-}
-
 function resetCloudMode() {
-  lastCloudFailureTime = 0;
-  hasWarnedLocalMode = false;
+  // 已移除本地模式降级逻辑，保留空实现以兼容历史调用。
 }
 
 function callRecordFunction(action, payload = {}) {
@@ -62,8 +43,7 @@ function callRecordFunction(action, payload = {}) {
 function isFunctionNotFoundError(error) {
   const message = String((error && error.message) || error || '');
   return message.includes('FunctionName parameter could not be found')
-    || message.includes('FUNCTION_NOT_FOUND')
-    || message.includes('errCode: -501000');
+    || message.includes('FUNCTION_NOT_FOUND');
 }
 
 function isFunctionTimeoutError(error) {
@@ -100,23 +80,9 @@ function logCloudFallback(scene, error) {
   if (isFunctionNotFoundError(error)) {
     if (!hasWarnedMissingFunction) {
       hasWarnedMissingFunction = true;
-      console.warn(`未找到已部署的云函数 ${FUNCTION_NAME}，当前先回退到本地数据模式。请在微信开发者工具中上传并部署该云函数。`);
+      console.warn(`未找到已部署的云函数 ${FUNCTION_NAME}。请在微信开发者工具中上传并部署该云函数。`);
     }
-    enableLocalMode('未部署 recordService 云函数');
-    return;
   }
-
-  if (isFunctionTimeoutError(error)) {
-    enableLocalMode('云函数执行超时');
-    return;
-  }
-
-  if (isServiceBalanceInsufficientError(error)) {
-    enableLocalMode('云服务余额不足');
-    return;
-  }
-
-  enableLocalMode(`云函数调用失败：${errorMessage}`);
 }
 
 function uploadFile(cloudPath, filePath) {
@@ -198,6 +164,28 @@ function normalizeSceneStatsWithRatio(sceneStats = []) {
   });
 }
 
+function buildListSummary(records = []) {
+  const totals = (records || []).reduce((result, item) => {
+    const amount = Number(item && item.amount ? item.amount : 0);
+    if (item && item.type === 'expense') {
+      result.expense += amount;
+    } else {
+      result.income += amount;
+    }
+    return result;
+  }, {
+    income: 0,
+    expense: 0
+  });
+
+  const net = Number((totals.income - totals.expense).toFixed(2));
+  return {
+    income: Number(totals.income.toFixed(2)),
+    expense: Number(totals.expense.toFixed(2)),
+    net
+  };
+}
+
 function isSameRecord(left = {}, right = {}) {
   return String(left.name || '').trim() === String(right.name || '').trim()
     && Number(left.amount || 0) === Number(right.amount || 0)
@@ -208,14 +196,15 @@ function isSameRecord(left = {}, right = {}) {
 }
 
 async function findSavedRecordFromCloud(record = {}) {
-  const records = await callRecordFunction('list', {
+  const result = await callRecordFunction('list', {
     filters: {
       type: '全部',
       scene: '全部',
-      time: '全部'
+      month: '全部'
     }
   });
-  const normalizedRecords = (records || []).map((item) => normalizeRecord(item)).filter(Boolean);
+  const records = (result && result.data) || [];
+  const normalizedRecords = records.map((item) => normalizeRecord(item)).filter(Boolean);
   return normalizedRecords.find((item) => isSameRecord(item, record)) || null;
 }
 
@@ -233,138 +222,142 @@ async function prepareRecordPayload(record = {}) {
 }
 
 async function getDashboardData() {
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('dashboard');
-      return result.data;
-    } catch (error) {
-      logCloudFallback('dashboard', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('dashboard');
+    return result.data;
+  } catch (error) {
+    logCloudFallback('dashboard', error);
+    throw error;
   }
+}
 
-  return {
-    overview: localStore.getOverview('本月'),
-    reminders: localStore.getReminderSummary()
-  };
+async function getGiftReminderRecords() {
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('giftReminders');
+    const data = (result && result.data) || [];
+    return data.map((item) => normalizeRecord(item)).filter(Boolean);
+  } catch (error) {
+    logCloudFallback('giftReminders', error);
+    throw error;
+  }
 }
 
 async function getRecordList(filters = {}, pagination = {}) {
-  if (canUseCloud()) {
-    try {
-      const { offset = 0, limit = 100, fetchAll = true } = pagination;
-      
-      if (fetchAll) {
-        const result = await callRecordFunction('listAll', { filters });
-        const data = (result && result.data) || [];
-        return data.map((item) => normalizeRecord(item)).filter(Boolean);
-      } else {
-        const result = await callRecordFunction('list', { offset, limit, filters });
-        const data = (result && result.data) || [];
-        const normalizedData = data.map((item) => normalizeRecord(item)).filter(Boolean);
-        
-        return {
-          data: normalizedData,
-          total: result.total || normalizedData.length,
-          hasMore: result.hasMore || false
-        };
-      }
-    } catch (error) {
-      logCloudFallback('list', error);
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  const {
+    offset = 0,
+    limit = 100,
+    fetchAll = true,
+    includeMeta = true,
+    includeSummary = includeMeta,
+    includeYears = includeMeta
+  } = pagination;
+  try {
+    if (fetchAll) {
+      const result = await callRecordFunction('listAll', { filters });
+      const data = (result && result.data) || [];
+      return data.map((item) => normalizeRecord(item)).filter(Boolean);
     }
-  }
 
-  const { offset = 0, limit = 100 } = pagination;
-  const filteredRecords = localStore.filterRecords(filters).map((item) => normalizeRecord(item));
-  return {
-    data: filteredRecords.slice(offset, offset + limit),
-    total: filteredRecords.length,
-    hasMore: offset + limit < filteredRecords.length
-  };
+    const result = await callRecordFunction('list', {
+      offset,
+      limit,
+      filters,
+      includeSummary,
+      includeYears
+    });
+    const data = (result && result.data) || [];
+    const normalizedData = data.map((item) => normalizeRecord(item)).filter(Boolean);
+
+    return {
+      data: normalizedData,
+      total: result.total || normalizedData.length,
+      hasMore: result.hasMore || false,
+      summary: includeSummary ? (result.summary || buildListSummary(normalizedData)) : null,
+      availableYears: includeYears ? (Array.isArray(result.availableYears) ? result.availableYears : []) : []
+    };
+  } catch (error) {
+    logCloudFallback('list', error);
+    throw error;
+  }
 }
 
 async function getStatistics(time = '本年') {
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('stats', { time });
-      const data = result.data || { overview: {}, sceneStats: [] };
-      return {
-        overview: data.overview || {},
-        sceneStats: normalizeSceneStatsWithRatio(data.sceneStats)
-      };
-    } catch (error) {
-      logCloudFallback('stats', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('stats', { time });
+    const data = result.data || { overview: {}, sceneStats: [] };
+    return {
+      overview: data.overview || {},
+      sceneStats: normalizeSceneStatsWithRatio(data.sceneStats)
+    };
+  } catch (error) {
+    logCloudFallback('stats', error);
+    throw error;
   }
+}
 
-  const overview = localStore.getOverview(time);
-  const sceneStats = normalizeSceneStatsWithRatio(localStore.getSceneStats(time));
-
-  return {
-    overview,
-    sceneStats
-  };
+async function getAvailableYears() {
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('availableYears');
+    return Array.isArray(result.data) ? result.data : [];
+  } catch (error) {
+    logCloudFallback('availableYears', error);
+    throw error;
+  }
 }
 
 async function getRecordDetail(id) {
-  if (canUseCloud()) {
-    try {
-      const record = await callRecordFunction('detail', { id });
-      return record ? normalizeRecord(record) : null;
-    } catch (error) {
-      logCloudFallback('detail', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('detail', { id });
+    const record = result && result.data;
+    return record ? normalizeRecord(record) : null;
+  } catch (error) {
+    logCloudFallback('detail', error);
+    throw error;
   }
-
-  return localStore.getRecordById(id);
 }
 
 async function saveRecord(record) {
   const payload = await prepareRecordPayload(record);
 
-  if (canUseCloud()) {
-    try {
-      const savedRecord = await callRecordFunction('save', { record: payload });
-      const normalizedRecord = normalizeRecord(savedRecord);
-      if (normalizedRecord) {
-        return normalizedRecord;
-      }
-      const matchedRecord = await findSavedRecordFromCloud(payload);
-      if (matchedRecord) {
-        return matchedRecord;
-      }
-      enableLocalMode('云端保存后无法回读详情');
-    } catch (error) {
-      if (isValidationError(error)) {
-        throw error;
-      }
-      logCloudFallback('save', error);
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('save', { record: payload });
+    const savedRecord = result && result.data;
+    const normalizedRecord = normalizeRecord(savedRecord);
+    if (normalizedRecord) {
+      return normalizedRecord;
     }
+    const matchedRecord = await findSavedRecordFromCloud(payload);
+    if (matchedRecord) {
+      return matchedRecord;
+    }
+    throw new Error('云端保存后无法回读详情');
+  } catch (error) {
+    if (isValidationError(error)) {
+      throw error;
+    }
+    logCloudFallback('save', error);
+    throw error;
   }
-
-  localStore.saveRecord(payload);
-
-  if (payload.id) {
-    return localStore.getRecordById(payload.id) || payload;
-  }
-
-  return localStore.listRecords()[0] || payload;
 }
 
 async function saveBatchRecords(records = []) {
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('saveBatch', { records });
-      localStore.saveBatchRecords(records);
-      return result;
-    } catch (error) {
-      if (isValidationError(error)) {
-        throw error;
-      }
-      logCloudFallback('saveBatch', error);
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('saveBatch', { records });
+  } catch (error) {
+    if (isValidationError(error)) {
+      throw error;
     }
+    logCloudFallback('saveBatch', error);
+    throw error;
   }
-
-  return localStore.saveBatchRecords(records);
 }
 
 async function transcribeAudio(filePath, options = {}) {
@@ -378,11 +371,12 @@ async function transcribeAudio(filePath, options = {}) {
 
   try {
     const uploadResult = await uploadFile(createCloudPath('voice', filePath), filePath);
-    return await callRecordFunction('transcribe', {
+    const result = await callRecordFunction('transcribe', {
       fileID: uploadResult.fileID,
       language: options.language || 'zh',
       prompt: options.prompt || ''
     });
+    return result && result.data ? result.data : '';
   } catch (error) {
     if (isFunctionNotFoundError(error) || isFunctionTimeoutError(error)) {
       if (isFunctionTimeoutError(error)) {
@@ -409,9 +403,10 @@ async function recognizePhoto(filePath) {
 
   try {
     const uploadResult = await uploadFile(createCloudPath('ocr', filePath), filePath);
-    return await callRecordFunction('recognizePhoto', {
+    const result = await callRecordFunction('recognizePhoto', {
       fileID: uploadResult.fileID
     });
+    return result && result.data ? result.data : '';
   } catch (error) {
     if (isFunctionNotFoundError(error) || isFunctionTimeoutError(error)) {
       if (isFunctionTimeoutError(error)) {
@@ -428,17 +423,13 @@ async function recognizePhoto(filePath) {
 }
 
 async function deleteRecord(id) {
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('delete', { id });
-      localStore.deleteRecord(id);
-      return result;
-    } catch (error) {
-      logCloudFallback('delete', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('delete', { id });
+  } catch (error) {
+    logCloudFallback('delete', error);
+    throw error;
   }
-
-  return localStore.deleteRecord(id);
 }
 
 async function batchDeleteRecords(ids = []) {
@@ -446,56 +437,38 @@ async function batchDeleteRecords(ids = []) {
     return { count: 0 };
   }
 
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('batchDelete', { ids });
-      ids.forEach((id) => localStore.deleteRecord(id));
-      return result;
-    } catch (error) {
-      logCloudFallback('batchDelete', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('batchDelete', { ids });
+  } catch (error) {
+    logCloudFallback('batchDelete', error);
+    throw error;
   }
-
-  let count = 0;
-  for (const id of ids) {
-    try {
-      localStore.deleteRecord(id);
-      count += 1;
-    } catch (error) {
-      continue;
-    }
-  }
-  return { count };
 }
 
 async function exportAllRecords(filters = {}) {
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('listAll', { filters });
-      const data = (result && result.data) || [];
-      return data.map((item) => normalizeRecord(item)).filter(Boolean);
-    } catch (error) {
-      logCloudFallback('listAll', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('listAll', { filters });
+    const data = (result && result.data) || [];
+    return data.map((item) => normalizeRecord(item)).filter(Boolean);
+  } catch (error) {
+    logCloudFallback('listAll', error);
+    throw error;
   }
-
-  return localStore.filterRecords(filters).map((item) => normalizeRecord(item));
 }
 
 async function clearAllData() {
+  if (!canUseCloud()) throw new Error('云能力不可用');
   let cloudResult = null;
-
-  if (canUseCloud()) {
-    try {
-      cloudResult = await callRecordFunction('clearAll');
-      resetCloudMode();
-    } catch (error) {
-      logCloudFallback('clearAll', error);
-    }
+  try {
+    cloudResult = await callRecordFunction('clearAll');
+    resetCloudMode();
+  } catch (error) {
+    logCloudFallback('clearAll', error);
+    throw error;
   }
 
-  localStore.clearAllRecords();
-  memoStore.clearAllMemos();
   wx.removeStorageSync('userInfo');
   wx.removeStorageSync('profileFetched');
 
@@ -507,138 +480,115 @@ async function clearAllData() {
     };
   }
 
-  return cloudResult || {
-    count: 0
-  };
+  return cloudResult || { count: 0 };
 }
 
 async function getMemoList(filter) {
-  if (canUseCloud()) {
-    try {
-      const result = await callRecordFunction('memoList');
-      const memos = (result && result.data) || [];
-      if (!filter || filter === '全部') return memos;
-      if (filter === '待完成') return memos.filter(m => !m.completed);
-      if (filter === '已完成') return memos.filter(m => m.completed);
-      return memos;
-    } catch (error) {
-      logCloudFallback('memoList', error);
-      return memoStore.listMemos(filter);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    const result = await callRecordFunction('memoList');
+    const memos = (result && result.data) || [];
+    if (!filter || filter === '全部') return memos;
+    if (filter === '待完成') return memos.filter(m => !m.completed);
+    if (filter === '已完成') return memos.filter(m => m.completed);
+    return memos;
+  } catch (error) {
+    logCloudFallback('memoList', error);
+    throw error;
   }
-
-  return memoStore.listMemos(filter);
 }
 
 async function getMemoDetail(id) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('memoDetail', { id });
-    } catch (error) {
-      logCloudFallback('memoDetail', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('memoDetail', { id });
+  } catch (error) {
+    logCloudFallback('memoDetail', error);
+    throw error;
   }
-
-  return memoStore.getMemoById(id);
 }
 
 async function saveMemo(memo) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('memoSave', { memo });
-    } catch (error) {
-      if (isValidationError(error)) {
-        throw error;
-      }
-      logCloudFallback('memoSave', error);
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('memoSave', { memo });
+  } catch (error) {
+    if (isValidationError(error)) {
+      throw error;
     }
+    logCloudFallback('memoSave', error);
+    throw error;
   }
-
-  return memoStore.saveMemo(memo);
 }
 
 async function deleteMemo(id) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('memoDelete', { id });
-    } catch (error) {
-      logCloudFallback('memoDelete', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('memoDelete', { id });
+  } catch (error) {
+    logCloudFallback('memoDelete', error);
+    throw error;
   }
-
-  return memoStore.deleteMemo(id);
 }
 
 async function toggleMemoComplete(id) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('memoToggleComplete', { id });
-    } catch (error) {
-      logCloudFallback('memoToggleComplete', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('memoToggleComplete', { id });
+  } catch (error) {
+    logCloudFallback('memoToggleComplete', error);
+    throw error;
   }
-
-  return memoStore.toggleMemoComplete(id);
 }
 
 async function batchCompleteMemos(ids) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('memoBatchComplete', { ids });
-    } catch (error) {
-      logCloudFallback('memoBatchComplete', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('memoBatchComplete', { ids });
+  } catch (error) {
+    logCloudFallback('memoBatchComplete', error);
+    throw error;
   }
-
-  return memoStore.batchComplete(ids);
 }
 
 async function batchDeleteMemos(ids) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('memoBatchDelete', { ids });
-    } catch (error) {
-      logCloudFallback('memoBatchDelete', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('memoBatchDelete', { ids });
+  } catch (error) {
+    logCloudFallback('memoBatchDelete', error);
+    throw error;
   }
-
-  return memoStore.batchDelete(ids);
 }
 
 async function getOperationLogs(limit) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('logs', { limit: limit || 50 });
-    } catch (error) {
-      logCloudFallback('logs', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('logs', { limit: limit || 50 });
+  } catch (error) {
+    logCloudFallback('logs', error);
+    throw error;
   }
-
-  return [];
 }
 
 async function getBackups() {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('backups');
-    } catch (error) {
-      logCloudFallback('backups', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用');
+  try {
+    return await callRecordFunction('backups');
+  } catch (error) {
+    logCloudFallback('backups', error);
+    throw error;
   }
-
-  return [];
 }
 
 async function restoreBackup(backupId) {
-  if (canUseCloud()) {
-    try {
-      return await callRecordFunction('restoreBackup', { backupId });
-    } catch (error) {
-      logCloudFallback('restoreBackup', error);
-    }
+  if (!canUseCloud()) throw new Error('云能力不可用，无法恢复备份');
+  try {
+    return await callRecordFunction('restoreBackup', { backupId });
+  } catch (error) {
+    logCloudFallback('restoreBackup', error);
+    throw error;
   }
-
-  throw new Error('云能力不可用，无法恢复备份');
 }
 
 module.exports = {
@@ -649,8 +599,10 @@ module.exports = {
   deleteMemo,
   deleteRecord,
   exportAllRecords,
+  getAvailableYears,
   getBackups,
   getDashboardData,
+  getGiftReminderRecords,
   getMemoDetail,
   getMemoList,
   getOperationLogs,
