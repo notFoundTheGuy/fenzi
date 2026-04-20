@@ -16,6 +16,7 @@ Page({
     customEndDate: '',
     showCustomPicker: false,
     customRangeDisplay: '',
+    statsLoading: false,
     statData: {
       net: '+0.00',
       expense: '0.00',
@@ -29,6 +30,8 @@ Page({
     sceneStats: []
   },
 
+  _statsRequestId: 0,
+
   onShow() {
     if (typeof this.getTabBar === 'function' && this.getTabBar()) {
       this.getTabBar().setData({
@@ -37,16 +40,17 @@ Page({
     }
 
     resetCloudMode();
-    this.refreshStats();
+    this.refreshStats(this.data.currentTime);
   },
 
   switchTime(e) {
+    const selectedTime = e.currentTarget.dataset.time;
     this.setData({
-      currentTime: e.currentTarget.dataset.time,
+      currentTime: selectedTime,
       showCustomPicker: false,
       customRangeDisplay: ''
     });
-    this.refreshStats();
+    this.refreshStats(selectedTime);
   },
 
   openCustomPicker() {
@@ -75,28 +79,42 @@ Page({
       info('开始日期不能晚于结束日期');
       return;
     }
+    const customTime = `${customStartDate}~${customEndDate}`;
     this.setData({
-      currentTime: `${customStartDate}~${customEndDate}`,
+      currentTime: customTime,
       customRangeDisplay: `${customStartDate} 至 ${customEndDate}`,
       showCustomPicker: false
     });
-    this.refreshStats();
+    this.refreshStats(customTime);
   },
 
-  async refreshStats() {
+  async refreshStats(time) {
+    const queryTime = time || this.data.currentTime || '本年';
+    const requestId = ++this._statsRequestId;
+
+    if (queryTime !== this.data.currentTime) {
+      this.setData({ currentTime: queryTime });
+    }
+
     try {
-      showLoading('统计中...');
-      const currentTime = this.data.currentTime;
-      const { overview, sceneStats } = await getStatistics(currentTime);
+      this.setData({ statsLoading: true });
+      const { overview, sceneStats } = await getStatistics(queryTime);
+
+      if (requestId !== this._statsRequestId) {
+        return;
+      }
 
       this.setData({
         statData: overview,
-        sceneStats
+        sceneStats,
+        statsLoading: false
       });
     } catch (error) {
+      if (requestId !== this._statsRequestId) {
+        return;
+      }
+      this.setData({ statsLoading: false });
       info('统计加载失败');
-    } finally {
-      hideLoading();
     }
   },
 

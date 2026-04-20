@@ -106,11 +106,43 @@ page {
   align-items: center;
   padding: 24px 16px 20px;
 }
+.stat-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+.stat-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: #333;
+}
 .stat-main {
   display: flex;
   flex-direction: column;
   align-items: center;
   margin-bottom: 20px;
+}
+
+.loading-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+}
+
+.loading-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(204, 160, 7, 0.2);
+  border-top-color: #cca007;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 .stat-label {
   font-size: 14px;

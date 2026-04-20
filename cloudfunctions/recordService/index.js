@@ -1,4 +1,4 @@
-。const cloud = require('wx-server-sdk');
+const cloud = require('wx-server-sdk');
 const https = require('https');
 const { URL } = require('url');
 
@@ -254,6 +254,117 @@ async function cleanupOldBackups(openid) {
   } catch (error) {
     console.error('cleanupOldBackups failed:', error);
   }
+}
+
+async function getDashboardOverview(openid, time = '本月') {
+  const whereClause = buildRecordWhereClause(openid, { time });
+
+  const $ = db.command.aggregate;
+  const pipeline = db.collection(COLLECTION_RECORDS)
+    .aggregate()
+    .match(whereClause)
+    .group({
+      _id: null,
+      expense: $.sum($.cond([$.eq(['$type', 'expense']), '$amount', 0])),
+      income: $.sum($.cond([$.eq(['$type', 'income']), '$amount', 0]))
+    })
+    .end();
+
+  const result = await pipeline;
+  const data = result.list || [];
+
+  if (data.length === 0) {
+    return { expense: 0, income: 0 };
+  }
+
+  return {
+    expense: normalizeAmount(data[0].expense),
+    income: normalizeAmount(data[0].income)
+  };
+}
+
+async function getDashboardReminders(openid) {
+  const reminderWhereClause = _.or([
+    { openid, needReminder: true },
+    { _openid: openid, needReminder: true }
+  ]);
+
+  const $ = db.command.aggregate;
+  const pipeline = db.collection(COLLECTION_RECORDS)
+    .aggregate()
+    .match(reminderWhereClause)
+    .group({
+      _id: null,
+      count: $.sum(1),
+      total: $.sum('$amount'),
+      names: $.push('$name')
+    })
+    .end();
+
+  const result = await pipeline;
+  const data = result.list || [];
+
+  if (data.length === 0) {
+    return { count: 0, total: 0, names: [] };
+  }
+
+  return {
+    count: data[0].count || 0,
+    total: normalizeAmount(data[0].total),
+    names: (data[0].names || []).slice(0, 3)
+  };
+}
+
+async function getStatsOverview(openid, time = '本年') {
+  const whereClause = buildRecordWhereClause(openid, { time });
+
+  const $ = db.command.aggregate;
+  const pipeline = db.collection(COLLECTION_RECORDS)
+    .aggregate()
+    .match(whereClause)
+    .group({
+      _id: null,
+      expense: $.sum($.cond([$.eq(['$type', 'expense']), '$amount', 0])),
+      income: $.sum($.cond([$.eq(['$type', 'income']), '$amount', 0]))
+    })
+    .end();
+
+  const result = await pipeline;
+  const data = result.list || [];
+
+  if (data.length === 0) {
+    return { expense: 0, income: 0 };
+  }
+
+  return {
+    expense: normalizeAmount(data[0].expense),
+    income: normalizeAmount(data[0].income)
+  };
+}
+
+async function getSceneStatsByAggregate(openid, time = '本年') {
+  const whereClause = buildRecordWhereClause(openid, { time });
+
+  const $ = db.command.aggregate;
+  const pipeline = db.collection(COLLECTION_RECORDS)
+    .aggregate()
+    .match(whereClause)
+    .group({
+      _id: '$scene',
+      expense: $.sum($.cond([$.eq(['$type', 'expense']), '$amount', 0])),
+      income: $.sum($.cond([$.eq(['$type', 'income']), '$amount', 0]))
+    })
+    .sort({ _id: 1 })
+    .end();
+
+  const result = await pipeline;
+  const data = result.list || [];
+
+  return data.map((item) => ({
+    scene: item._id || '其他',
+    expense: normalizeAmount(item.expense),
+    income: normalizeAmount(item.income)
+  }));
 }
 
 async function fetchDocsByWhere(collection, whereClause) {
@@ -1362,25 +1473,29 @@ exports.main = async (event) => {
   try {
     switch (event.action) {
       case 'dashboard': {
-        const monthWhereClause = buildRecordWhereClause(OPENID, { time: '本月' });
-        const reminderWhereClause = _.or([
-          { openid: OPENID, needReminder: true },
-          { _openid: OPENID, needReminder: true }
+        const [overviewData, remindersData] = await Promise.all([
+          getDashboardOverview(OPENID, '本月'),
+          getDashboardReminders(OPENID)
         ]);
-
-        const [monthRecords, reminderRecords] = await Promise.all([
-          fetchRecordsByWhere(monthWhereClause),
-          fetchRecordsByWhere(reminderWhereClause)
-        ]);
-
-        const normalizedMonthRecords = monthRecords.map((item) => normalizeOutputRecord(item));
-        const normalizedReminderRecords = reminderRecords.map((item) => normalizeOutputRecord(item));
 
         return {
           success: true,
           data: {
-            overview: getOverview(normalizedMonthRecords),
-            reminders: getReminderSummary(normalizedReminderRecords)
+            overview: {
+              expense: formatAmount(overviewData.expense),
+              income: formatAmount(overviewData.income),
+              expenseCompact: formatCompactAmount(overviewData.expense),
+              incomeCompact: formatCompactAmount(overviewData.income),
+              netAmount: formatAmount(Math.abs(overviewData.income - overviewData.expense)),
+              netCompact: formatCompactAmount(Math.abs(overviewData.income - overviewData.expense)),
+              net: `${overviewData.income - overviewData.expense >= 0 ? '+' : '-'}${formatAmount(Math.abs(overviewData.income - overviewData.expense))}`,
+              netValue: Number((overviewData.income - overviewData.expense).toFixed(2))
+            },
+            reminders: {
+              count: remindersData.count,
+              total: formatAmount(remindersData.total),
+              names: remindersData.names.map((name) => String(name || '').slice(0, 1))
+            }
           }
         };
       }
@@ -1446,15 +1561,29 @@ exports.main = async (event) => {
           data: await clearAllRecords(OPENID)
         };
       case 'stats': {
-        const statsWhereClause = buildRecordWhereClause(OPENID, { time: event.time || '本年' });
-        const statsRecords = await fetchRecordsByWhere(statsWhereClause);
-        const normalizedStatsRecords = statsRecords.map((item) => normalizeOutputRecord(item));
+        const timeParam = event.time || '本年';
+
+        const [overviewData, sceneStatsData] = await Promise.all([
+          getStatsOverview(OPENID, timeParam),
+          getSceneStatsByAggregate(OPENID, timeParam)
+        ]);
+
+        const netValue = Number((overviewData.income - overviewData.expense).toFixed(2));
 
         return {
           success: true,
           data: {
-            overview: getOverview(normalizedStatsRecords),
-            sceneStats: getSceneStats(normalizedStatsRecords)
+            overview: {
+              expense: formatAmount(overviewData.expense),
+              income: formatAmount(overviewData.income),
+              expenseCompact: formatCompactAmount(overviewData.expense),
+              incomeCompact: formatCompactAmount(overviewData.income),
+              netAmount: formatAmount(Math.abs(netValue)),
+              netCompact: formatCompactAmount(Math.abs(netValue)),
+              net: `${netValue >= 0 ? '+' : '-'}${formatAmount(Math.abs(netValue))}`,
+              netValue
+            },
+            sceneStats: sceneStatsData
           }
         };
       }

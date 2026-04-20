@@ -42,6 +42,12 @@
   </view>
 
   <view class="stat-card card">
+    <view class="stat-header">
+      <text class="stat-title">收支统计</text>
+      <view class="loading-indicator" wx:if="{{statsLoading}}">
+        <view class="loading-spinner"></view>
+      </view>
+    </view>
     <view class="stat-main">
       <text class="stat-label">净收支 (结余)</text>
       <view class="total-net">

@@ -27,6 +27,9 @@
       <view class="header-left">
         <image class="header-icon" src="/images/icons/home-pie.svg" mode="aspectFit"></image>
         <text class="title">本月收支</text>
+        <view class="loading-indicator" wx:if="{{overviewLoading}}">
+          <view class="loading-spinner"></view>
+        </view>
       </view>
       <image class="arrow-icon" src="/images/icons/arrow-right.svg" mode="aspectFit"></image>
     </view>

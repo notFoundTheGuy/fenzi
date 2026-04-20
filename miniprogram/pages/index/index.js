@@ -26,6 +26,7 @@ Page({
       net: '+0.00',
       netValue: 0
     },
+    overviewLoading: false,
     reminders: {
       count: 0,
       total: '0.00',
@@ -55,7 +56,7 @@ Page({
 
   async refreshPageData() {
     try {
-      showLoading('加载中...');
+      this.setData({ overviewLoading: true });
 
       const data = await getDashboardData();
 
@@ -69,15 +70,14 @@ Page({
 
       this.setData({
         ...data,
-        memoPendingCount
+        memoPendingCount,
+        overviewLoading: false
       });
-
-      hideLoading();
 
       this.loadLastYearRecordsAsync();
     } catch (error) {
       console.error('refreshPageData error:', error);
-      hideLoading();
+      this.setData({ overviewLoading: false });
       info('加载失败，请稍后重试');
     }
   },

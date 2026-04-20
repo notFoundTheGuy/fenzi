@@ -24,14 +24,31 @@
   font-weight: bold;
   color: #333;
 }
-.header-right {
-  display: flex;
-  align-items: center;
-}
 .arrow-icon {
   width: 16px;
   height: 16px;
   margin-left: 4px;
+}
+
+.loading-indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 8px;
+}
+
+.loading-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(204, 160, 7, 0.2);
+  border-top-color: #cca007;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 .quick-add-card {

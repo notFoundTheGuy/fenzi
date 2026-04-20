@@ -161,6 +161,43 @@ function normalizeRecord(record) {
   };
 }
 
+function parseAmountValue(value) {
+  const normalized = Number(String(value == null ? 0 : value).replace(/,/g, ''));
+  return Number.isFinite(normalized) ? normalized : 0;
+}
+
+function normalizeSceneStatsWithRatio(sceneStats = []) {
+  return (sceneStats || []).map((item) => {
+    const incomeValue = parseAmountValue(item && item.income);
+    const expenseValue = parseAmountValue(item && item.expense);
+    const total = incomeValue + expenseValue;
+    let incomeRatio = 0;
+    let expenseRatio = 0;
+
+    if (total > 0) {
+      incomeRatio = Number(((incomeValue / total) * 100).toFixed(0));
+      expenseRatio = 100 - incomeRatio;
+
+      // 保障可见性：两端都有值时，不让任意一端被四舍五入成 0%
+      if (incomeValue > 0 && expenseValue > 0) {
+        if (incomeRatio === 0) {
+          incomeRatio = 1;
+          expenseRatio = 99;
+        } else if (expenseRatio === 0) {
+          expenseRatio = 1;
+          incomeRatio = 99;
+        }
+      }
+    }
+
+    return {
+      ...item,
+      incomeRatio,
+      expenseRatio
+    };
+  });
+}
+
 function isSameRecord(left = {}, right = {}) {
   return String(left.name || '').trim() === String(right.name || '').trim()
     && Number(left.amount || 0) === Number(right.amount || 0)
@@ -249,17 +286,22 @@ async function getStatistics(time = '本年') {
   if (canUseCloud()) {
     try {
       const result = await callRecordFunction('stats', { time });
-      return result.data || { overview: {}, sceneStats: [] };
+      const data = result.data || { overview: {}, sceneStats: [] };
+      return {
+        overview: data.overview || {},
+        sceneStats: normalizeSceneStatsWithRatio(data.sceneStats)
+      };
     } catch (error) {
       logCloudFallback('stats', error);
     }
   }
 
   const overview = localStore.getOverview(time);
+  const sceneStats = normalizeSceneStatsWithRatio(localStore.getSceneStats(time));
 
   return {
     overview,
-    sceneStats: localStore.getSceneStats(time)
+    sceneStats
   };
 }
 
