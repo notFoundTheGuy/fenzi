@@ -1,4 +1,4 @@
-const cloud = require('wx-server-sdk');
+。const cloud = require('wx-server-sdk');
 const https = require('https');
 const { URL } = require('url');
 
@@ -1363,31 +1363,24 @@ exports.main = async (event) => {
     switch (event.action) {
       case 'dashboard': {
         const monthWhereClause = buildRecordWhereClause(OPENID, { time: '本月' });
-        const monthRecords = await fetchRecordsByWhere(monthWhereClause);
-        const normalizedMonthRecords = monthRecords.map((item) => normalizeOutputRecord(item));
-
         const reminderWhereClause = _.or([
           { openid: OPENID, needReminder: true },
           { _openid: OPENID, needReminder: true }
         ]);
-        const reminderRecords = await fetchRecordsByWhere(reminderWhereClause);
-        const normalizedReminderRecords = reminderRecords.map((item) => normalizeOutputRecord(item));
 
-        const recentWhereClause = _.or([{ openid: OPENID }, { _openid: OPENID }]);
-        const recentResult = await db.collection(COLLECTION_RECORDS)
-          .where(recentWhereClause)
-          .orderBy('date', 'desc')
-          .orderBy('createdAt', 'desc')
-          .limit(3)
-          .get();
-        const normalizedRecentRecords = (recentResult.data || []).map((item) => normalizeOutputRecord(item));
+        const [monthRecords, reminderRecords] = await Promise.all([
+          fetchRecordsByWhere(monthWhereClause),
+          fetchRecordsByWhere(reminderWhereClause)
+        ]);
+
+        const normalizedMonthRecords = monthRecords.map((item) => normalizeOutputRecord(item));
+        const normalizedReminderRecords = reminderRecords.map((item) => normalizeOutputRecord(item));
 
         return {
           success: true,
           data: {
             overview: getOverview(normalizedMonthRecords),
-            reminders: getReminderSummary(normalizedReminderRecords),
-            recentRecords: getRecentRecords(normalizedRecentRecords, 3)
+            reminders: getReminderSummary(normalizedReminderRecords)
           }
         };
       }

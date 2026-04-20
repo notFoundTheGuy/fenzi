@@ -207,8 +207,7 @@ async function getDashboardData() {
 
   return {
     overview: localStore.getOverview('本月'),
-    reminders: localStore.getReminderSummary(),
-    recentRecords: localStore.getRecentRecords(3)
+    reminders: localStore.getReminderSummary()
   };
 }
 

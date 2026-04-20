@@ -31,7 +31,6 @@ Page({
       total: '0.00',
       names: []
     },
-    recentRecords: [],
     lastYearRecords: [],
     lastYearVisible: false,
     memoPendingCount: 0
